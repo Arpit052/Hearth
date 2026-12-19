@@ -867,3 +867,15 @@ body.hx-dark .sv2{--sv-ink:#F1F4F8;--sv-mute:rgba(241,244,248,.6);--sv-line:rgba
 .pv-empty{padding:42px 28px;text-align:center;border:1px dashed var(--line-2,rgba(0,0,0,.15));border-radius:14px}
 .pv-empty b{display:block;font:400 30px/1.1 var(--serif,Fraunces),serif;margin-bottom:8px}
 .pv-empty p{max-width:460px;margin:0 auto 14px}
+
+/* performance: blur is costly over a moving WebGL scene. Small chips use a denser tint instead of live blur;
+   the weather card keeps a light blur. */
+.hx-g,.hx-cap6,.hx-hero .hx-links,.hx-hero .hx-loc,.hx-hero .hx-unit,.hx-hero .fl-tg{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(var(--hx-tint),.8)!important}
+.hx-hero .hx-row .hx-o{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(var(--hx-tint),.62)!important}
+.hx-hero .hx-wx.fl{backdrop-filter:blur(12px) saturate(1.3)!important;-webkit-backdrop-filter:blur(12px) saturate(1.3)!important;background:linear-gradient(180deg,rgba(var(--tint),.86),rgba(var(--tint),.93))!important}
+.hx-wx.fl,.fl-sky,.hx-cap6{contain:layout paint}
+.fl-ph{will-change:transform}
+/* the page background is already a pre-blurred photo, so the big section cards don't need live blur (it made scrolling heavy) */
+.ln-sec>.ln-wrap,.ln-story .story-grid,.ln-final .final-in{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.ln-sec>.ln-wrap,.ln-story .story-grid{contain:layout paint}
+.hx-nav{backdrop-filter:blur(10px) saturate(1.3)!important;-webkit-backdrop-filter:blur(10px) saturate(1.3)!important}

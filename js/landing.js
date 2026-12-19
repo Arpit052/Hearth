@@ -143,7 +143,15 @@ function renderLive() {
 const FLFX = (() => {
   let c, x, W = 0, H2 = 0, k = 'snow', I = 1, parts = [], drops = [], flash = 0, nextFlash = 0, last = 0, fogTex = null, shoot = null, tt = 0, on = true, raf = 0;
   const R = Math.random, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function size() { if (!c) return; const d = Math.min(2, devicePixelRatio || 1); W = c.clientWidth; H2 = c.clientHeight; c.width = W * d; c.height = H2 * d; x.setTransform(d, 0, 0, d, 0, 0); }
+  // pre-drawn sprites: no gradients are built per particle per frame
+  const spr = (n, f) => { const o = document.createElement('canvas'); o.width = o.height = n; f(o.getContext('2d'), n); return o; };
+  const FLAKE = spr(64, (g, n) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, 'rgba(255,255,255,.55)'); r.addColorStop(.5, 'rgba(255,255,255,.22)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, n, n); });
+  const DOT = spr(16, (g, n) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(n / 2, n / 2, n / 2 - .5, 0, 7); g.fill(); });
+  const DROP = spr(48, (g, n) => { const r = g.createRadialGradient(n * .4, n * .36, 0, n / 2, n / 2, n / 2); r.addColorStop(0, 'rgba(255,255,255,.55)'); r.addColorStop(.35, 'rgba(200,220,240,.12)'); r.addColorStop(.85, 'rgba(10,20,35,.18)'); r.addColorStop(1, 'rgba(255,255,255,.25)'); g.fillStyle = r; g.beginPath(); g.ellipse(n / 2, n / 2, n * .45, n / 2, 0, 0, 7); g.fill(); });
+  let GLARE = null;
+  const glare = () => GLARE || (GLARE = spr(512, (g, n) => { const c0 = n / 2, r = g.createRadialGradient(c0, c0, 0, c0, c0, c0); r.addColorStop(0, 'rgba(255,244,214,.7)'); r.addColorStop(.08, 'rgba(255,226,160,.42)'); r.addColorStop(.3, 'rgba(255,200,120,.1)'); r.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = r; g.fillRect(0, 0, n, n);
+    g.translate(c0, c0); for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); const gg = g.createLinearGradient(0, 0, c0 * .8, 0); gg.addColorStop(0, 'rgba(255,240,200,.11)'); gg.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gg; g.beginPath(); g.moveTo(0, 0); g.lineTo(c0 * .8, -6 - i % 3 * 4); g.lineTo(c0 * .8, 6 + i % 3 * 4); g.fill(); } }));
+  function size() { if (!c) return; const d = Math.min(1.5, devicePixelRatio || 1); W = c.clientWidth; H2 = c.clientHeight; c.width = W * d; c.height = H2 * d; x.setTransform(d, 0, 0, d, 0, 0); }
   function makeFog() { const o = document.createElement('canvas'); o.width = 900; o.height = 200; const g = o.getContext('2d');
     const blob = (px, py, r) => { const gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, 'rgba(235,240,245,.16)'); gr.addColorStop(1, 'rgba(235,240,245,0)'); g.fillStyle = gr; g.fillRect(px - r, py - r, r * 2, r * 2); };
     for (let i = 0; i < 140; i++) { const px = R() * 900, py = 60 + R() * 140, r = 30 + R() * 70; blob(px, py, r); if (px < r) blob(px + 900, py, r); if (px > 900 - r) blob(px - 900, py, r); } return o; }
@@ -159,21 +167,20 @@ const FLFX = (() => {
       for (const p of parts) { const sp = (520 + p.z * 900) * (k === 'storm' ? 1.25 : 1) * (.75 + .35 * I), len = (8 + p.z * 26) * (.8 + .25 * I); p.y += sp * dt; p.x -= sp * ang * dt; if (p.y > H2 + 30) { p.y = -30 - R() * 40; p.x = R() * W * 1.3; }
         x.strokeStyle = `rgba(225,238,252,${.14 + p.z * .5})`; x.lineWidth = .6 + p.z * 1.2; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x + len * ang, p.y - len); x.stroke(); }
       for (const d of drops) { if (d.hold > 0) d.hold -= dt; else { d.y += d.v * dt * 6; d.v = Math.min(40, d.v + dt * 8); } if (d.y > H2 + 10) Object.assign(d, newDrop(false), { hold: R() * 3 });
-        const g = x.createRadialGradient(d.x - d.r * .3, d.y - d.r * .35, 0, d.x, d.y, d.r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.35, 'rgba(200,220,240,.12)'); g.addColorStop(.85, 'rgba(10,20,35,.18)'); g.addColorStop(1, 'rgba(255,255,255,.25)');
-        x.fillStyle = g; x.beginPath(); x.ellipse(d.x, d.y, d.r * .9, d.r, 0, 0, 7); x.fill(); }
+        x.drawImage(DROP, d.x - d.r, d.y - d.r, d.r * 2, d.r * 2); }
       if (k === 'storm') { if (now > nextFlash) { flash = 1; nextFlash = now + 2500 + R() * 4500; }
         if (flash > 0) { const f = flash * (.6 + .4 * Math.sin(now / 22)); x.fillStyle = `rgba(225,232,255,${f * .5})`; x.fillRect(0, 0, W, H2); flash -= dt * 2.6; } } }
     if (k === 'snow') for (const p of parts) { const sp = (14 + p.z * 70) * (.5 + .65 * I); p.y += sp * dt; p.ph += dt * (.6 + p.z); p.x += Math.sin(p.ph) * dt * (8 + p.z * 18) - dt * 10 * p.z * (.6 + .8 * I); if (p.y > H2 + 10) { p.y = -10; p.x = R() * W; } if (p.x < -10) p.x = W + 10;
-      const r = .6 + p.z * 3.4; if (p.z > .78) { const R2 = r * 2.2, g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, R2); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.5, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, R2, 0, 7); x.fill(); }
-      else { x.fillStyle = `rgba(255,255,255,${.35 + p.z * .6})`; x.beginPath(); x.arc(p.x, p.y, r, 0, 7); x.fill(); } }
+      const r = .6 + p.z * 3.4; if (p.z > .78) { const R2 = r * 2.2; x.globalAlpha = 1; x.drawImage(FLAKE, p.x - R2, p.y - R2, R2 * 2, R2 * 2); }
+      else { x.globalAlpha = .35 + p.z * .6; x.drawImage(DOT, p.x - r, p.y - r, r * 2, r * 2); } }
+    x.globalAlpha = 1;
     if (k === 'night') { x.globalCompositeOperation = 'screen';
       for (const s of parts) { const a = .35 + .65 * Math.abs(Math.sin(s.ph + tt * s.sp)); x.fillStyle = `rgba(230,236,255,${a * .85})`; x.beginPath(); x.arc(s.x, s.y, s.s, 0, 7); x.fill(); }
       if (!shoot && R() < dt * .1) shoot = { x: W * (.2 + R() * .5), y: H2 * .08, l: 0 };
       if (shoot) { shoot.l += dt * 1.6; const L = Math.min(1, shoot.l), ex = shoot.x + shoot.l * 180, ey = shoot.y + shoot.l * 60, g2 = x.createLinearGradient(ex - 60 * L, ey - 20 * L, ex, ey); g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(1, `rgba(255,255,255,${.9 * (1 - Math.max(0, shoot.l - .6) * 2.5)})`); x.strokeStyle = g2; x.lineWidth = 1.2; x.beginPath(); x.moveTo(ex - 60 * L, ey - 20 * L); x.lineTo(ex, ey); x.stroke(); if (shoot.l > 1) shoot = null; }
       x.globalCompositeOperation = 'source-over'; }
     if (k === 'clear') { const sx = W * .84, sy = H2 * .06, b = .85 + .15 * Math.sin(tt * .8); x.globalCompositeOperation = 'screen';
-      const g = x.createRadialGradient(sx, sy, 0, sx, sy, W * .75); g.addColorStop(0, `rgba(255,244,214,${.7 * b})`); g.addColorStop(.08, `rgba(255,226,160,${.42 * b})`); g.addColorStop(.3, 'rgba(255,200,120,.1)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H2);
-      x.save(); x.translate(sx, sy); x.rotate(tt * .03); for (let i = 0; i < 10; i++) { x.rotate(Math.PI / 5); const gg = x.createLinearGradient(0, 0, W * .6, 0); gg.addColorStop(0, `rgba(255,240,200,${.11 * b})`); gg.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = gg; x.beginPath(); x.moveTo(0, 0); x.lineTo(W * .6, -6 - i % 3 * 4); x.lineTo(W * .6, 6 + i % 3 * 4); x.fill(); } x.restore();
+      const G = glare(), gs = W * 1.5; x.save(); x.globalAlpha = b; x.translate(sx, sy); x.rotate(tt * .03); x.drawImage(G, -gs / 2, -gs / 2, gs, gs); x.restore(); x.globalAlpha = 1;
       for (const [f, r, col] of [[.35, 14, 'rgba(140,220,255,.10)'], [.55, 8, 'rgba(255,200,140,.12)'], [.75, 22, 'rgba(180,255,220,.06)'], [1.15, 30, 'rgba(255,220,160,.07)']]) { const px = sx + (W * .45 - sx) * f * 1.4, py = sy + (H2 * .7 - sy) * f * 1.4; x.fillStyle = col; x.beginPath(); for (let j = 0; j < 6; j++) { const a = j / 6 * 6.283; x.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r); } x.fill(); }
       for (const p of parts) { p.ph += dt * .5; p.x += Math.sin(p.ph) * dt * 6 - dt * 4; p.y += dt * (4 + p.z * 6); if (p.y > H2) p.y = 0; if (p.x < 0) p.x = W; const tw = .5 + .5 * Math.sin(p.ph * 3); x.fillStyle = `rgba(255,250,235,${.25 + tw * .55 * p.z})`; x.beginPath(); x.arc(p.x, p.y, .6 + p.z * 1.2, 0, 7); x.fill(); }
       x.globalCompositeOperation = 'source-over'; }
