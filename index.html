@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth — winter emergency platform</title>
+<meta name="claude:search" content="Hearth is a winter emergency platform with three connected views: one for residents (live cold-weather risk, an SOS button, a safety check, nearby help on a map and offline first-aid guides), one for community coordinators (household welfare checks, zone vulnerability, shelters, supplies and volunteer matching) and one for rescue teams (a live incident map, priority queue, escalation timers, road reports and supply allocation). It looks like a glacier-blue dashboard with coral SOS accents and a dark command-centre mode.">
+<meta name="description" content="Hearth connects residents, communities and rescue teams in winter emergencies: live risk, SOS, welfare checks, vulnerability mapping and a prioritised incident command centre.">
+<meta name="theme-color" content="#101820">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/map.css">
+<link rel="stylesheet" href="css/landing.css">
+</head>
+<body data-surface="me">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="hxF" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#F7C57A"/><stop offset=".55" stop-color="#EE9A3E"/><stop offset="1" stop-color="#D2702A"/></linearGradient>
+  <symbol id="hx-mark" viewBox="0 0 64 64"><g fill="currentColor" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"><path d="M32 6 43.5 19.5h-23Z"/><path d="M32 14.5 49 33h-34Z"/><path d="M32 26 55.5 50.5h-47Z"/></g><path fill="url(#hxF)" d="M32 29.5c6.6 6.2 9.4 11.4 8.4 16.4-.8 4-4.2 6.6-8.4 6.6s-7.6-2.6-8.4-6.6c-1-5 1.8-10.2 8.4-16.4Z"/><path fill="#FFF1D2" d="M32 40c2.6 2.4 3.6 4.5 3.2 6.5-.3 1.6-1.6 2.7-3.2 2.7s-2.9-1.1-3.2-2.7c-.4-2 .6-4.1 3.2-6.5Z"/><path d="M14 58.5h36" stroke="#9DB9C6" stroke-width="3" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<header class="top" id="top"><div class="wrap">
+  <a class="logo" href="#welcome" aria-label="Hearth home"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#hx-mark"/></svg><b>hearth</b></a>
+  <nav class="roles" aria-label="Choose your role"><span class="rind" aria-hidden="true"></span>
+    <a href="#me" data-role="me"><i data-lucide="user"></i><span>Individual</span></a>
+    <a href="#com" data-role="com"><i data-lucide="users"></i><span>Community</span></a>
+    <a href="#ops" data-role="ops"><i data-lucide="shield"></i><span>Rescue team</span></a>
+  </nav>
+  <div class="tools">
+    <button type="button" class="areaBtn" id="areaBtn"><i data-lucide="map-pin"></i><span id="areaName">Set area</span></button>
+    <select id="unit" aria-label="Units"><option value="F">°F</option><option value="C">°C</option></select>
+    <select id="num" aria-label="Emergency number region"><option value="911">US/CA 911</option><option value="112">IN/EU 112</option><option value="999">UK 999</option><option value="000">AU 000</option></select>
+    <span class="net" id="net"><i class="dot"></i><span>Online</span></span>
+    <a class="call" id="callLink" href="tel:911"><i data-lucide="phone"></i><span id="callNum">911</span></a>
+  </div>
+</div></header>
+<button type="button" class="sosfab" id="sosFab" hidden aria-label="SOS: request emergency help">SOS</button>
+<nav class="subnav" id="subnav" aria-label="Sections"><div class="wrap" id="subnavIn"></div></nav>
+
+<main id="main">
+
+<!-- ===================== LANDING ===================== -->
+<section class="view landing" id="v-welcome" hidden>
+  <nav class="hx-nav" id="lnNav" aria-label="Landing">
+    <a class="logo" href="#welcome" aria-label="Hearth home"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#hx-mark"/></svg><b>hearth</b></a>
+    <div class="hx-links"><button type="button" data-go="problem">The problem</button><button type="button" data-go="how">How it works</button><button type="button" data-go="platform">Platform</button><button type="button" data-go="preview">Preview</button></div>
+    <span class="hx-chip"><i></i><span id="skyTxt">Syncing sky…</span></span>
+    <button type="button" class="hx-btn hx-sos" id="lnSos">SOS</button>
+    <a class="hx-btn hx-p" href="#me">Open Hearth</a>
+  </nav>
+
+  <!-- 1 · HERO -->
+  <header class="hx-hero" id="hero">
+    <canvas id="heroScene" class="hx-scene" aria-hidden="true"></canvas>
+    <div class="hx-vig" aria-hidden="true"></div>
+    <div class="hx-stage">
+      <section class="hx-card hx-gl" aria-label="Introduction">
+        <span class="hx-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg>Winter emergency platform</span>
+        <h1 class="hx-h1"><span class="ln"><span>No one left</span></span><span class="ln"><span>in the <em>cold.</em></span></span></h1>
+        <div class="hx-hatch" aria-hidden="true"></div>
+        <p class="hx-lead">Hearth links households, neighbours and rescue teams in one live system. It reads the forecast, finds the people most at risk before they call, and sends help where it's needed first.</p>
+        <div class="hx-row"><a class="hx-btn hx-p" href="#me">Get protected</a><button type="button" class="hx-btn hx-o" data-go="how">See how it works</button></div>
+        <div class="hx-trust"><div><b>3</b>connected apps</div><div><b>&lt;10 s</b>SOS to rescue queue</div><div><b>Offline</b>SOS still queues</div></div>
+      </section>
+      <div class="hx-temp" aria-live="polite"><b id="hxTemp">–</b><span>Temperature<small id="hxSrc">Currently</small></span></div>
+      <aside class="hx-wx hx-gl" aria-label="Conditions in your area">
+        <div class="hx-wxhd"><span id="hxPlace">Your area</span><span id="hxLive">sample</span></div>
+        <div class="hx-big"><b id="hxFeels">–</b><span>feels like<br><span id="hxWind">–</span></span></div>
+        <span class="hx-risk" id="hxRisk"><i></i><span>–</span></span>
+        <div class="hx-hrs" id="hxHrs"></div>
+      </aside>
+    </div>
+    <p class="hx-cap">Scene follows your local time and live weather · photos: Dawid Zawiła, Kazım Torun, Oli Baumann (Pexels)</p>
+    <button type="button" class="hx-scroll" data-go="problem" aria-label="Scroll to the problem"><span></span></button>
+  </header>
+
+  <!-- 2 · PROBLEM -->
+  <section class="ln-sec ln-problem" id="problem">
+    <div class="ln-wrap">
+      <p class="label">The problem</p>
+      <h2 class="ln-big reveal">Winter rarely kills in an instant. It kills <em>slowly</em>, indoors, and often alone.</h2>
+      <div class="facts">
+        <div class="fact reveal"><b class="num" data-to="246">246</b><p>people died in Texas's February 2021 winter storm, after the power grid failed for millions.</p><cite>Texas DSHS, final report</cite></div>
+        <div class="fact reveal"><b class="num" data-to="161">161</b><p>of those deaths were from extreme cold exposure. 125 of the people who died of hypothermia were 60 or older.</p><cite>Texas DSHS</cite></div>
+        <div class="fact reveal"><b class="num" data-to="19">19</b><p>died of carbon monoxide poisoning, many while trying to heat their homes or cars.</p><cite>Texas DSHS</cite></div>
+        <div class="fact reveal"><b class="num" data-to="56" data-suf="%">56%</b><p>of people who died of hypothermia in Wisconsin's 2014 cold season lived alone.</p><cite>CDC, MMWR 2015</cite></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2b · THE SLOW EMERGENCY (scroll story) -->
+  <section class="ln-story" id="story">
+    <div class="story-pin" id="storyPin">
+      <div class="ln-wrap story-grid">
+        <div class="story-copy">
+          <p class="label">The slow emergency</p>
+          <h2>When the power fails at 0°F, a house becomes a clock.</h2>
+          <ol class="story-steps" id="storySteps">
+            <li data-h="0"><b>Hour 0</b>The heating stops. Nothing feels wrong yet.</li>
+            <li data-h="3"><b>Hour 3</b>Rooms lose a couple of degrees every hour. Blankets come out.</li>
+            <li data-h="6"><b>Hour 6</b>Older adults and infants are losing body heat faster than they can make it.</li>
+            <li data-h="8"><b>Hour 8</b>The house is below 50°F. Hypothermia is now a real danger, and no one has called for help.</li>
+          </ol>
+          <p class="story-note">Hearth runs this heat-loss model for every home on its map, using the live forecast. It tells families when to leave, and tells responders whose door to knock on first.</p>
+        </div>
+        <div class="story-vis" aria-hidden="true">
+          <svg viewBox="0 0 420 420" class="house" id="house">
+            <defs><linearGradient id="roomWarm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a5532"/><stop offset="1" stop-color="#4a3320"/></linearGradient><linearGradient id="roomCold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b7283"/><stop offset="1" stop-color="#34475a"/></linearGradient><radialGradient id="lamp"><stop offset="0" stop-color="#E9A857" stop-opacity=".55"/><stop offset="1" stop-color="#E9A857" stop-opacity="0"/></radialGradient></defs>
+            <path d="M40 180 210 50 380 180" fill="none" stroke="#132130" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="70" y="170" width="280" height="200" fill="url(#roomCold)"/>
+            <rect x="70" y="170" width="280" height="200" fill="url(#roomWarm)" id="warmRoom"/>
+            <circle cx="210" cy="250" r="140" fill="url(#lamp)" id="lampGlow"/>
+            <rect x="105" y="205" width="70" height="80" rx="2" fill="#2A3A4C" stroke="#5A6B7E" stroke-width="2"/>
+            <g id="frost" opacity="0"><path d="M105 205h70v80h-70z" fill="#A9D8E8" opacity=".25"/><path d="M110 210l14 10m-6-12 3 9m40 66 12-8m-4 12 4-10M150 210l10 6" stroke="#132130" stroke-width="1.5" stroke-linecap="round"/></g>
+            <g fill="#E9A857" id="sitter"><circle cx="262" cy="268" r="13"/><path d="M236 330a26 26 0 0 1 52 0z"/></g>
+            <rect x="70" y="330" width="280" height="40" fill="#3B4B5E"/>
+            <path d="M40 370h340" stroke="#132130" stroke-width="3" stroke-linecap="round"/>
+            <g transform="translate(318 196)"><rect x="-6" y="0" width="12" height="110" rx="6" fill="#2A3A4C" stroke="#5A6B7E" stroke-width="2"/><rect x="-3" y="20" width="6" height="86" rx="3" fill="#E9A857" id="merc"/><circle cx="0" cy="112" r="11" fill="#E9A857" id="bulb"/></g>
+          </svg>
+          <div class="temp"><span class="num" id="storyT">68°F</span><span class="label" id="storyH">Indoor · hour 0</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · HOW IT WORKS -->
+  <section class="ln-sec ln-how" id="how">
+    <div class="ln-wrap">
+      <p class="label">How Hearth works</p>
+      <h2 class="ln-mid reveal">Three groups of people. <em>One live picture.</em></h2>
+      <div class="how-grid">
+        <div class="how-vis"><div class="how-sticky">
+          <svg viewBox="0 0 600 520" class="sys" id="sys" role="img" aria-label="Diagram: individuals, communities and rescue teams connected through Hearth">
+            <g class="links" fill="none" stroke-width="1.5">
+              <path id="pI" d="M130 120 C 200 160, 250 200, 300 255"/>
+              <path id="pC" d="M470 120 C 400 160, 350 200, 300 255"/>
+              <path id="pR" d="M300 265 C 300 330, 300 380, 300 430"/>
+              <path id="pB" d="M300 255 C 230 230, 170 190, 130 125"/>
+            </g>
+            <g class="rings"><circle cx="300" cy="260" r="62"/><circle cx="300" cy="260" r="92"/><circle cx="300" cy="260" r="124"/></g>
+            <g class="core" transform="translate(300 260)"><circle r="44" class="core-bg"/><g transform="translate(-24 -26) scale(1)"><svg width="48" height="48" viewBox="0 0 48 48" style="color:var(--frost)"><use href="#hx-mark"/></svg></g></g>
+            <g class="node" id="nI" transform="translate(130 110)"><circle r="34"/><text y="62">Individuals</text><text y="80" class="sub">SOS · safety check</text></g>
+            <g class="node" id="nC" transform="translate(470 110)"><circle r="34"/><text y="62">Communities</text><text y="80" class="sub">welfare checks · supplies</text></g>
+            <g class="node" id="nR" transform="translate(300 450)"><circle r="34"/><text y="62">Rescue teams</text><text y="80" class="sub">priority · dispatch</text></g>
+            <g id="packets"></g>
+          </svg>
+        </div></div>
+        <ol class="how-steps" id="howSteps">
+          <li data-s="0"><span class="label">01</span><h3>Hearth watches the weather</h3><p>Live forecast, wind chill and official alerts become a clear risk level for each area: Normal, Watch, Warning or Critical.</p></li>
+          <li data-s="1"><span class="label">02</span><h3>Communities find who's at risk</h3><p>Coordinators run welfare checks on every home. Hearth's heat-loss model ranks homes without heat by when they'll become dangerous.</p></li>
+          <li data-s="2"><span class="label">03</span><h3>Residents ask for help in one tap</h3><p>An SOS carries the emergency, location and who's vulnerable. Hearth scores it from 0 to 100 and shows exactly why.</p></li>
+          <li data-s="3"><span class="label">04</span><h3>The right responder goes</h3><p>Rescue teams see a prioritised queue on a live map. Anything left unacknowledged escalates automatically.</p></li>
+          <li data-s="4"><span class="label">05</span><h3>Everyone sees the same picture</h3><p>The resident watches their request go from received to on the way. When it's resolved, the household is marked safe.</p></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · CAPABILITIES -->
+  <section class="ln-sec ln-cap" id="platform">
+    <div class="ln-wrap">
+      <p class="label">The platform</p>
+      <h2 class="ln-mid reveal">Built for the hours that matter.</h2>
+      <ul class="caps">
+        <li class="reveal"><span class="cap-k">Individuals</span><h3>Live risk and alerts</h3><p>Forecast, wind chill and a frostbite clock for your exact area, with official NWS alerts in the U.S.</p></li>
+        <li class="reveal"><span class="cap-k">Individuals</span><h3>SOS and first aid</h3><p>One tap sends your emergency and location, then shows the CDC-based steps to take while help comes. Works offline.</p></li>
+        <li class="reveal"><span class="cap-k">Communities</span><h3>Vulnerability monitoring</h3><p>Zones scored by weather, people and road access, so help goes where people are least able to cope.</p></li>
+        <li class="reveal"><span class="cap-k">Communities</span><h3>Resource coordination</h3><p>Shelter occupancy, supply stock and volunteer matching by distance, vehicle and skills.</p></li>
+        <li class="reveal"><span class="cap-k">Rescue teams</span><h3>Operations centre</h3><p>Prioritised incidents, assignment, escalation timers, verified road reports and fair allocation of scarce supplies.</p></li>
+        <li class="reveal"><span class="cap-k">Everyone</span><h3>Predictive preparedness</h3><p>How many homes will turn dangerous in the next 24 hours, and whether there are enough shelter spaces.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5 · PREVIEW -->
+  <section class="ln-sec ln-prev" id="preview">
+    <div class="ln-wrap">
+      <div class="prev-head"><div><p class="label">Product preview</p><h2 class="ln-mid reveal">The real interface, <em>live.</em></h2></div>
+        <div class="prev-tabs" role="tablist" id="prevTabs"><button type="button" role="tab" data-p="me" aria-selected="true">Individual</button><button type="button" role="tab" data-p="com" aria-selected="false">Community</button><button type="button" role="tab" data-p="ops" aria-selected="false">Rescue</button><i class="prev-ind"></i></div></div>
+      <div class="frame reveal"><div class="frame-bar"><span class="label" id="prevTitle">hearth · home</span><a href="#me" id="prevOpen" class="frame-open">Open this view →</a></div><div class="frame-body" id="prevBody"></div></div>
+      <p class="tiny mute" id="prevNote" style="margin-top:10px"></p>
+    </div>
+  </section>
+
+  <!-- 6 · FINAL CTA -->
+  <section class="ln-final" id="final">
+    <div class="ln-wrap final-in">
+      <svg class="final-mark" viewBox="0 0 64 64" aria-hidden="true" id="finalMark" style="color:#F3F0E9"><use href="#hx-mark"/></svg>
+      <h2 class="final-h">No one left<br>in the <em>cold.</em></h2>
+      <div class="hero-ctas" style="justify-content:center"><a class="btn-amber ln-btn big" href="#me">Get protected</a><a class="ln-ghost" href="#com">For coordinators</a><a class="ln-ghost" href="#ops">For rescue teams</a></div>
+      <form class="final-area" id="setupForm"><input id="setupCity" placeholder="Set your town for live conditions" aria-label="Your town or city" autocomplete="off"><button type="submit">Set area</button><button type="button" class="ghost" id="demoBtn">Load demo neighbourhood</button></form>
+      <div class="results" id="setupResults"></div>
+      <p class="small mute" id="setupNote" style="text-align:center">Staff demo code for the community and rescue views: <span class="num">2026</span></p>
+    </div>
+    <footer class="ln-foot ln-wrap">
+      <div><a class="logo" href="#welcome"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#hx-mark"/></svg><b>hearth</b></a><p class="small mute">Built for Hackstead Winterfest. Guidance, not diagnosis: in danger, call your emergency number.</p><p class="small"><a href="brand/index.html">Brand identity</a></p></div>
+      <div class="srcs small mute"><span class="label">Sources</span>
+        <a href="https://www.dshs.texas.gov/sites/default/files/news/updates/SMOC_FebWinterStorm_MortalitySurvReport_12-30-21.pdf">Texas DSHS: February 2021 winter storm-related deaths</a>
+        <a href="https://www.cdc.gov/mmwr/preview/mmwrhtml/mm6406a2.htm">CDC MMWR: Hypothermia-related deaths, Wisconsin 2014</a>
+        <a href="https://www.cdc.gov/mmwr/preview/mmwrhtml/mm6151a6.htm">CDC: Hypothermia-related deaths, United States 1999–2011</a>
+        <span>Data: Open-Meteo · NWS · OpenStreetMap</span></div>
+    </footer>
+  </section>
+</section>
+
+<!-- ===================== INDIVIDUAL: HOME ===================== -->
+<section class="view" id="v-me" hidden><div class="wrap me-hero">
+  <div id="meNews"></div>
+  <div class="risk" id="riskCard"></div>
+  <div class="sosRow">
+    <button type="button" class="sosBtn" id="sosBtn"><i data-lucide="siren" style="width:44px;height:44px"></i>SOS<small>Request emergency help</small></button>
+    <div class="qa">
+      <a href="#me-check"><span class="ib"><i data-lucide="clipboard-check"></i></span>Am I safe?<span>2-minute check and a timed plan</span></a>
+      <a href="#me-help"><span class="ib"><i data-lucide="map"></i></span>Find help<span>Shelters, hospitals, road reports</span></a>
+      <a href="#me-guides"><span class="ib"><i data-lucide="message-circle-question"></i></span>Ask the assistant<span>Describe what's happening</span></a>
+      <a href="#me-guides"><span class="ib"><i data-lucide="book-open"></i></span>Offline guides<span>Hypothermia, frostbite, CO and more</span></a>
+      <a href="#" id="reportOther"><span class="ib"><i data-lucide="hand-heart"></i></span>Report someone<span>A neighbour or stranger at risk</span></a>
+      <a href="#me-info"><span class="ib"><i data-lucide="id-card"></i></span>My emergency card<span>Works without internet</span></a>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><div class="row between"><h3>My requests</h3><span class="tiny mute">Live status</span></div><div id="myReqs"></div></div>
+    <div class="card"><div class="row between"><h3>Next 72 hours</h3><span class="tiny mute"><b style="color:var(--hot)">Feels like</b> · <b style="color:var(--info)">Air</b> · bars: snow</span></div><svg class="chart" id="wxChart" role="img" aria-label="72-hour forecast chart"></svg><p class="small mute" id="wxNote" style="margin:0"></p></div>
+  </div>
+</div></section>
+
+<!-- ===================== INDIVIDUAL: SAFETY CHECK ===================== -->
+<section class="view" id="v-me-check" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <h2>Am I safe?</h2>
+  <p class="mute" style="max-width:68ch">Answer a few questions. Hearth checks your answers against tonight's forecast and gives you a plan, with times.</p>
+  <div class="grid g2">
+    <div class="card qs" id="checkQs"></div>
+    <div class="grid" style="align-content:start"><div class="card" id="checkOut"></div></div>
+  </div>
+</div></section>
+
+<!-- ===================== INDIVIDUAL: FIND HELP ===================== -->
+<section class="view" id="v-me-help" hidden>
+  <div class="explore">
+    <div class="explore-map" id="helpMap" role="region" aria-label="Map of shelters, hospitals and road reports"></div>
+    <aside class="explore-panel" aria-label="Places">
+      <p class="label">Find help</p>
+      <h2>Warmth, <em>nearby.</em></h2>
+      <p class="small mute">Choose a place to see the road route and how long it takes. Check road reports before you travel: the shortest route isn't always the safe one.</p>
+      <div class="tabs" id="helpTabs"><button type="button" data-t="shelters" aria-pressed="true">Shelters</button><button type="button" data-t="hosp" aria-pressed="false">Hospitals</button><button type="button" data-t="roads" aria-pressed="false">Road reports</button></div>
+      <div id="helpList" class="plist"></div>
+      <button type="button" class="ghost sm" id="roadReportBtn" style="margin-top:12px"><i data-lucide="construction"></i>Report a road problem</button>
+    </aside>
+    <div class="explore-card" id="helpCard" hidden></div>
+    <div class="map-ctrl" id="helpCtrl"></div>
+    <div class="map-bases" id="helpBases"></div>
+  </div>
+</section>
+
+<!-- ===================== INDIVIDUAL: GUIDES + ASSISTANT ===================== -->
+<section class="view" id="v-me-guides" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <div class="asst">
+    <h2 style="margin:0">Describe what's happening</h2>
+    <p class="small mute" style="margin:.4em 0 0">The assistant matches your words to the approved first-aid guides below. It is rule-based: it never makes up medical advice and it is not a doctor.</p>
+    <textarea id="asstIn" placeholder="e.g. My father is shivering badly, speaking unclearly and has been outside in the snow for a long time"></textarea>
+    <div class="row" style="margin-top:10px"><button type="button" class="hot" id="asstGo"><i data-lucide="sparkles"></i>Get guidance</button><button type="button" class="ghost sm" id="asstEx" >Try an example</button></div>
+    <div class="out" id="asstOut"></div>
+  </div>
+  <h2 style="margin-top:26px">Offline guides</h2>
+  <p class="mute small">Saved on your device. Based on CDC, U.S. National Weather Service, Ready.gov and American Heart Association guidance.</p>
+  <div class="grid" id="guides"></div>
+</div></section>
+
+<!-- ===================== INDIVIDUAL: MY INFO ===================== -->
+<section class="view" id="v-me-info" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <h2>My emergency card</h2>
+  <p class="mute" style="max-width:68ch">Fill this in before a storm. Responders can read it fast if you can't talk. It is stored only on this device and works offline.</p>
+  <div class="grid g2">
+    <form class="card grid" id="cardForm" style="align-content:start">
+      <label>Full name <input id="cName" autocomplete="name"></label>
+      <label>Address <input id="cAddr" autocomplete="street-address"></label>
+      <div class="grid g4"><label>Blood type <input id="cBlood"></label><label>Allergies <input id="cAll"></label></div>
+      <label>Medical conditions and medicines <input id="cMed"></label>
+      <label>Emergency contact (name and phone) <input id="cCon"></label>
+      <label>Second contact <input id="cCon2"></label>
+      <label>People and pets in my home <input id="cHome"></label>
+    </form>
+    <div class="grid" style="align-content:start">
+      <div class="idc" id="idCard"></div>
+      <div class="card">
+        <h3>Check in with family</h3>
+        <div class="row"><button type="button" class="ok" data-ci="ok"><i data-lucide="circle-check"></i>I'm safe</button><button type="button" class="hot" data-ci="help"><i data-lucide="triangle-alert"></i>I need help</button></div>
+        <p class="msg" id="ciMsg">Pick one to write your message.</p>
+        <div class="row"><button type="button" class="soft sm" id="ciCopy"><i data-lucide="copy"></i>Copy message</button><a class="small" id="ciSms" href="sms:">Open in text messages</a></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- ===================== COMMUNITY: OVERVIEW ===================== -->
+<section class="view" id="v-com" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <div class="row between"><div><h2 style="margin:0">Community overview</h2><p class="mute small" style="margin:4px 0 0" id="comSub"></p></div><a href="#com-homes"><button type="button" class="soft sm"><i data-lucide="list-checks"></i>Run welfare checks</button></a></div>
+  <div class="kpis" style="margin-top:16px" id="comKpis"></div>
+  <div class="stack" id="comStack"></div>
+  <p class="tiny mute" style="margin:0 0 16px">Household status from today's welfare checks</p>
+  <div class="outlook" id="outlook"></div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>Vulnerability by zone</h3><p class="small mute">Not just where it's coldest: where people are least able to cope. Score = weather exposure 35% + household vulnerability 45% + road access 20%.</p><div id="zones"></div></div>
+    <div class="card"><div class="row between"><h3 style="margin:0">Vulnerability map</h3><span class="tiny mute">Heat = household vulnerability</span></div><div class="mapwrap" style="margin-top:12px"><div id="comMap" class="map" style="height:420px"></div><div class="map-ctrl" id="comCtrl"></div><div class="map-bases" id="comBases"></div></div><p class="tiny mute" style="margin:8px 0 0">Warmer glow = more vulnerable households (elderly, infants, no heat, medical equipment). Dots show today's welfare status.</p></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Who gets cold first</h3><p class="small mute">Homes without heat, ranked by Hearth's heat-loss model against the live forecast. Visit from the top.</p><div id="etaList"></div></div>
+</div></section>
+
+<!-- ===================== COMMUNITY: HOUSEHOLDS ===================== -->
+<section class="view" id="v-com-homes" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <div class="row between"><h2 style="margin:0">Households and welfare checks</h2><button type="button" class="hot sm" id="addHomeBtn"><i data-lucide="plus"></i>Add household</button></div>
+  <p class="mute small" style="margin:6px 0 14px">Don't wait for people to ask. Check every home, starting with those flagged overdue. Labels use house numbers, not names; this list is visible only to coordinators.</p>
+  <div class="card">
+    <div class="row between"><div class="filters" id="hhFilters"></div><input id="hhSearch" placeholder="Search label or zone" style="max-width:240px" aria-label="Search households"></div>
+    <div id="hhList" style="margin-top:8px"></div>
+  </div>
+</div></section>
+
+<!-- ===================== COMMUNITY: RESOURCES ===================== -->
+<section class="view" id="v-com-res" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <h2>Shelters, supplies and volunteers</h2>
+  <div class="grid g2">
+    <div class="card"><div class="row between"><h3>Shelters</h3><button type="button" class="soft sm" id="addShelterBtn"><i data-lucide="plus"></i>Add</button></div><p class="small mute">Residents see capacity and the time it was last verified. Update it at least every few hours.</p><div id="shelterList"></div></div>
+    <div class="card"><h3>Supply requests and matching</h3><p class="small mute">Hearth suggests the best available volunteer by distance, vehicle and skills. Stock is reserved when you assign.</p><div id="matchList"></div></div>
+    <div class="card"><h3>Stock on hand</h3><div id="stockList"></div></div>
+    <div class="card"><div class="row between"><h3>Volunteers</h3><button type="button" class="soft sm" id="addVolBtn"><i data-lucide="user-plus"></i>Register</button></div><div id="volList"></div></div>
+  </div>
+</div></section>
+
+<!-- ===================== COMMUNITY: ANNOUNCEMENTS ===================== -->
+<section class="view" id="v-com-news" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <h2>Announcements</h2>
+  <p class="mute small">Posted announcements appear at the top of every resident's home screen.</p>
+  <div class="grid g2">
+    <form class="card grid" id="newsForm" style="align-content:start">
+      <label>Message <textarea id="newsText" maxlength="240" required placeholder="e.g. Warming centre open at the library until 10 PM"></textarea></label>
+      <label>Type <select id="newsLevel"><option value="info">Information</option><option value="warning">Warning</option><option value="critical">Urgent</option></select></label>
+      <button class="hot" type="submit"><i data-lucide="megaphone"></i>Post to residents</button>
+    </form>
+    <div class="card"><h3>Posted</h3><div id="newsList"></div></div>
+  </div>
+</div></section>
+
+<!-- ===================== RESCUE: COMMAND ===================== -->
+<section class="view" id="v-ops" hidden>
+  <div class="cmd">
+    <div class="cmd-map" id="opsMap" role="region" aria-label="Operations map"></div>
+    <div class="cmd-top">
+      <label class="cmd-search"><i data-lucide="search"></i><input id="opsSearch" placeholder="Search incidents, places, teams" aria-label="Search incidents"></label>
+      <div class="chips" id="opsChips"><button type="button" data-f="open" aria-pressed="true">Open</button><button type="button" data-f="new" aria-pressed="false">Unassigned</button><button type="button" data-f="crit" aria-pressed="false">Critical</button><button type="button" data-f="resolved" aria-pressed="false">Resolved</button></div>
+    </div>
+    <aside class="cmd-left panel" aria-label="Incident queue"><div class="cmd-kpis" id="opsKpis"></div><div class="panel-h"><span class="label" style="margin:0">Incident queue</span><span class="tiny mute" id="queueCount"></span></div><div class="queue" id="queue"></div></aside>
+    <aside class="cmd-right panel" id="incDetail" aria-label="Selected incident"></aside>
+    <div class="map-ctrl" id="opsCtrl"></div>
+    <div class="cmd-layers panel" id="opsLayers"><span class="label">Basemap</span><div class="map-bases inline" id="opsBases"></div><span class="label">Layers</span><div class="lyr" id="opsLyr"></div></div>
+    <select id="opsFilter" hidden aria-hidden="true"><option value="open">Open</option><option value="new">Unassigned</option><option value="crit">Critical</option><option value="all">All</option><option value="resolved">Resolved</option></select>
+  </div>
+</section>
+
+<!-- ===================== RESCUE: ROADS ===================== -->
+<section class="view" id="v-ops-roads" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <h2>Road reports</h2>
+  <p class="mute small" style="max-width:72ch">Hearth never auto-plans a rescue route. Reports from residents stay "unverified" until a team or road authority confirms them. Click the map to add a report at that spot.</p>
+  <div class="helpgrid">
+    <div class="mapwrap"><div id="roadMap" class="map" style="height:560px"></div><div class="map-ctrl" id="roadCtrl"></div></div>
+    <div class="card"><div id="roadList"></div></div>
+  </div>
+</div></section>
+
+<!-- ===================== RESCUE: PLAN ===================== -->
+<section class="view" id="v-ops-plan" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <h2>Resource planning</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Fair allocation of scarce supplies</h3>
+      <p class="small mute">When there isn't enough for everyone, Hearth splits what you have by need: people in each zone weighted by their vulnerability and whether they have heat.</p>
+      <div class="grid g4"><label>Item <select id="alItem"><option value="blankets">Blankets</option><option value="heaters">Safe heaters</option><option value="food">Food (3-day packs)</option><option value="water">Water (gallons)</option></select></label><label>Quantity available <input id="alQty" type="number" min="0" value="100"></label></div>
+      <div id="allocOut" style="margin-top:10px"></div>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="outlook" id="opsOutlook"></div>
+      <div class="card"><h3>Teams</h3><div id="teamList"></div></div>
+    </div>
+  </div>
+</div></section>
+
+</main>
+
+<footer class="foot"><div class="wrap row between">
+  <span>Forecast: <a href="https://open-meteo.com/">Open-Meteo</a> · Alerts: <a href="https://www.weather.gov/">NWS</a> (US) · Map and hospitals: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</span>
+  <span>Hearth gives guidance, not diagnosis. In danger, call <b class="numTxt">911</b>.</span>
+</div></footer>
+
+<!-- ===================== DIALOGS ===================== -->
+<dialog id="sosDlg" aria-labelledby="sosTitle">
+  <form method="dialog" id="sosForm">
+    <div class="dlg-h"><h3 id="sosTitle" style="margin:0">What's happening?</h3><button type="button" class="ghost sm" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="dlg-b">
+      <div class="callbar" id="sosCall"><i data-lucide="phone"></i><span>Life in danger? Call <a href="tel:911" class="numLink"><b class="numTxt">911</b></a> first. Hearth also alerts local responders.</span></div>
+      <input type="hidden" id="sosMode" value="self">
+      <div class="types" id="sosTypes"></div>
+      <div class="fieldset">
+        <div class="grid g4">
+          <label>People affected <input id="sosPeople" type="number" min="1" value="1"></label>
+          <label>Is everyone awake and responding? <select id="sosConscious"><option value="yes">Yes</option><option value="no">No, someone isn't</option></select></label>
+        </div>
+        <div class="checks">
+          <label class="ck"><input type="checkbox" id="sosOut"> Outdoors or in a vehicle</label>
+          <label class="ck"><input type="checkbox" id="sosConf"> Confused or slurred speech</label>
+          <label class="ck"><input type="checkbox" id="sosEld"> Elderly person</label>
+          <label class="ck"><input type="checkbox" id="sosInf"> Infant or young child</label>
+          <label class="ck"><input type="checkbox" id="sosDis"> Person with disability</label>
+          <label class="ck"><input type="checkbox" id="sosMeds"> Out of essential medicine</label>
+        </div>
+        <label>Where are you? <input id="sosWhere" placeholder="Address, road or landmark"></label>
+        <div class="row"><button type="button" class="soft sm" id="sosGps"><i data-lucide="locate-fixed"></i>Add my GPS location</button><span class="small mute" id="sosGpsTxt">Not added</span></div>
+        <label>Anything else? <textarea id="sosNote" placeholder="e.g. 2 adults, car in a ditch, engine running 10 min each hour"></textarea></label>
+        <button type="submit" class="hot" style="min-height:56px;font-size:18px"><i data-lucide="send"></i>Send SOS</button>
+        <p class="tiny mute" style="margin:0">Your request, location and details go to local coordinators and rescue teams. If you're offline it's saved and sent automatically when you reconnect.</p>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="doneDlg" aria-labelledby="doneTitle"><div class="dlg-h"><h3 id="doneTitle" style="margin:0">Help requested</h3><button type="button" class="ghost sm" data-close aria-label="Close"><i data-lucide="x"></i></button></div><div class="dlg-b" id="doneBody"></div></dialog>
+
+<dialog id="formDlg" aria-labelledby="formTitle"><form id="genForm"><div class="dlg-h"><h3 id="formTitle" style="margin:0"></h3><button type="button" class="ghost sm" data-close aria-label="Close"><i data-lucide="x"></i></button></div><div class="dlg-b" id="formBody"></div></form></dialog>
+
+<dialog id="gateDlg" aria-labelledby="gateTitle"><form id="gateForm"><div class="dlg-h"><h3 id="gateTitle" style="margin:0">Staff access</h3><button type="button" class="ghost sm" data-close aria-label="Close"><i data-lucide="x"></i></button></div><div class="dlg-b grid">
+  <p style="margin:0">Community and rescue views show where vulnerable people live, so they're for authorised staff only.</p>
+  <label>Access code <input id="gateCode" inputmode="numeric" autocomplete="off"></label>
+  <p class="small mute" style="margin:0">Demo access code: <b>2026</b>. A real deployment uses individual staff accounts.</p>
+  <p class="small" id="gateErr" style="color:var(--crit);margin:0"></p>
+  <button class="hot" type="submit">Continue</button></div></form></dialog>
+
+<dialog id="areaDlg" aria-labelledby="areaTitle"><form id="areaForm"><div class="dlg-h"><h3 id="areaTitle" style="margin:0">Choose your area</h3><button type="button" class="ghost sm" data-close aria-label="Close"><i data-lucide="x"></i></button></div><div class="dlg-b grid">
+  <div class="row"><input id="areaQ" placeholder="Town or city" style="flex:1" autocomplete="off" aria-label="Town or city"><button type="submit"><i data-lucide="search"></i>Search</button></div>
+  <button type="button" class="soft" id="areaGps"><i data-lucide="locate-fixed"></i>Use my location</button>
+  <div class="results" id="areaResults" style="display:grid;gap:6px"></div></div></form></dialog>
+
+<script src="vendor/lucide.min.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="js/science.js"></script>
+<script src="js/store.js"></script>
+<script src="js/map.js"></script>
+<script src="js/content.js"></script>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/SplitText.min.js"></script>
+<script src="js/app.js"></script>
+<script src="js/landing.js"></script>
+<script src="js/scene.js" defer></script>
+</body>
+</html>
