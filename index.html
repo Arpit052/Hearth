@@ -124,7 +124,7 @@
       <div class="ln-wrap story-grid">
         <div class="story-copy">
           <p class="label">The slow emergency</p>
-          <h2>When the power fails at 0°F, a house becomes a clock.</h2>
+          <h2>What happens when the heating stops in winter?</h2>
           <ol class="story-steps" id="storySteps">
             <li data-h="0"><b>Hour 0</b>The heating stops. Nothing feels wrong yet.</li>
             <li data-h="3"><b>Hour 3</b>Rooms lose a couple of degrees every hour. Blankets come out.</li>
@@ -134,8 +134,8 @@
           <p class="story-note">Hearth runs this heat-loss model for every home on its map, using the live forecast. It tells families when to leave, and tells responders whose door to knock on first.</p>
         </div>
         <div class="story-vis sv2">
-          <div class="sv-head"><span class="label">Indoor temperature after the heating stops</span><span class="sv-out">Outside: <b id="svOut">0°F</b></span></div>
-          <p class="sv-cap">Picture an average home on a freezing night when the heating stops. The line is the temperature <b>inside</b> the rooms, hour by hour. Scroll to watch it fall.</p>
+          <div class="sv-head"><span class="label">Temperature inside the house</span><span class="sv-out">Outside: <b id="svOut">0°F</b></span></div>
+          <p class="sv-cap">Outside it is freezing and the heating has stopped. Scroll down to see how cold the house gets, hour by hour.</p>
           <div class="sv-read"><b class="num" id="storyT">68°F</b><span class="sv-chip" id="svChip">Comfortable</span><span class="sv-h" id="storyH">Hour 0</span></div>
           <svg viewBox="0 0 520 300" class="sv-chart" id="svChart" role="img" aria-label="Indoor temperature falls from 68 degrees to below 50 within about eight hours"></svg>
           <div class="sv-ax2"><span>↑ room temperature</span><span>hours since the heating stopped →</span></div>
@@ -295,6 +295,7 @@
   <p class="mute" style="max-width:68ch">Fill this in before a storm. Responders can read it fast if you can't talk. It is stored only on this device and works offline.</p>
   <div class="grid g2">
     <form class="card grid" id="cardForm" style="align-content:start">
+      <div class="fam-ph"><span class="fam-a big" id="mePrev"><i data-lucide="camera"></i></span><div><label class="ci-l" style="cursor:pointer;margin:0">Add your photo<input type="file" accept="image/*" id="meFile" hidden></label><p class="tiny mute" style="margin:6px 0 0">Optional. Helps responders recognise you.</p></div></div>
       <label>Full name <input id="cName" autocomplete="name"></label>
       <label>Address <input id="cAddr" autocomplete="street-address"></label>
       <div class="grid g4"><label>Blood type <input id="cBlood"></label><label>Allergies <input id="cAll"></label></div>
@@ -410,6 +411,9 @@
       <h3>Fair allocation of scarce supplies</h3>
       <ol class="plan-steps small"><li>Pick what you have to hand out, and how many.</li><li>Hearth adds up who needs it in each zone: more for homes without heat, older people, babies and medical needs.</li><li>If there isn't enough, everyone gets a fair share of what there is, neediest first.</li></ol>
       <div class="grid g4"><label>Item <select id="alItem"><option value="blankets">Blankets</option><option value="heaters">Safe heaters</option><option value="food">Food (3-day packs)</option><option value="water">Water (gallons)</option></select></label><label>Quantity available <input id="alQty" type="number" min="0" value="100"></label></div>
+      <div class="plan-rows"><div class="row between"><b class="small">Who needs it</b><button type="button" class="ci-l" id="prAdd"><i data-lucide="plus"></i>Add a place</button></div>
+        <p class="tiny mute" style="margin:4px 0 8px">Households your coordinators added are counted automatically. Add any other place here: a street, a camp, a ward, a building.</p>
+        <div id="prList"></div></div>
       <div id="allocOut" style="margin-top:10px"></div>
     </div>
     <div class="grid" style="align-content:start">

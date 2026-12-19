@@ -73,24 +73,28 @@ async function loadWeather(force) {
   render();
   loadHospitals();
 }
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+async function overpass(q) { for (const ep of OVERPASS) { try { const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); if (r.ok) { const j = await r.json(); if (j && j.elements) return j; } } catch (e) {} } return null; }
 async function loadHospitals() {
-  const a = area(), key = 'hearth.osm2.' + a.lat.toFixed(2) + ',' + a.lon.toFixed(2);
-  const c = ls.get(key, null);
-  WX.osmFail = false;
-  if (c) { WX.hospitals = c.h; WX.places = c.p; WX.hospLoaded = true; render(); return; }
-  try {
-    // hospitals, plus real public buildings that commonly open as warming centres
-    const q = `[out:json][timeout:20];(nwr["amenity"="hospital"](around:30000,${a.lat},${a.lon});nwr["amenity"~"^(community_centre|library|townhall|social_centre)$"](around:10000,${a.lat},${a.lon});nwr["social_facility"="shelter"](around:15000,${a.lat},${a.lon}););out center 80;`;
-    let j = null;
-    for (const ep of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) { try { const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); if (r.ok) { j = await r.json(); break; } } catch (er) {} }
-    if (!j) throw new Error('osm');
-    const pos = e => ({ lat: e.lat || (e.center && e.center.lat), lon: e.lon || (e.center && e.center.lon) });
-    const KIND = { community_centre: 'Community centre', library: 'Library', townhall: 'Town hall', social_centre: 'Community centre' };
-    WX.hospitals = j.elements.filter(e => e.tags && e.tags.amenity === 'hospital').map(e => ({ name: e.tags.name || 'Hospital', ...pos(e), phone: e.tags.phone || e.tags['contact:phone'], emergency: e.tags.emergency })).filter(h => h.lat);
-    WX.places = j.elements.filter(e => e.tags && e.tags.name && e.tags.amenity !== 'hospital').map(e => ({ name: e.tags.name, kind: e.tags.social_facility === 'shelter' ? 'Shelter' : KIND[e.tags.amenity] || 'Public building', ...pos(e) })).filter(p => p.lat);
-    ls.set(key, { h: WX.hospitals, p: WX.places });
-  } catch (e) { WX.hospitals = []; WX.places = []; WX.osmFail = true; }
-  WX.hospLoaded = true; render();
+  const a = area(), key = 'hearth.osm3.' + a.lat.toFixed(2) + ',' + a.lon.toFixed(2);
+  const c = ls.get(key, null); WX.osmFail = false;
+  if (c && c.h && c.h.length) { WX.hospitals = c.h; WX.places = c.p || []; WX.hospLoaded = true; render(); return; }
+  const pos = e => ({ lat: e.lat || (e.center && e.center.lat), lon: e.lon || (e.center && e.center.lon) });
+  // 1) hospitals and clinics: closest first, widening the circle if a small town has none
+  let hosp = [];
+  for (const R of [15000, 40000, 80000]) {
+    const j = await overpass(`[out:json][timeout:25];(node["amenity"~"^(hospital|clinic)$"](around:${R},${a.lat},${a.lon});way["amenity"~"^(hospital|clinic)$"](around:${R},${a.lat},${a.lon});node["healthcare"="hospital"](around:${R},${a.lat},${a.lon}););out center 60;`);
+    if (!j) { WX.osmFail = true; break; }
+    hosp = j.elements.filter(e => e.tags).map(e => ({ name: e.tags.name || e.tags['name:en'] || (e.tags.amenity === 'clinic' ? 'Clinic' : 'Hospital'), clinic: e.tags.amenity === 'clinic', ...pos(e), phone: e.tags.phone || e.tags['contact:phone'], emergency: e.tags.emergency })).filter(h => h.lat);
+    if (hosp.filter(h => !h.clinic).length >= 2 || hosp.length >= 5) break;
+  }
+  WX.hospitals = hosp; WX.hospLoaded = true; render();
+  // 2) public buildings that often open as warming centres
+  const j2 = await overpass(`[out:json][timeout:25];(nwr["amenity"~"^(community_centre|library|townhall|social_centre|school|place_of_worship)$"]["name"](around:6000,${a.lat},${a.lon});nwr["social_facility"="shelter"](around:15000,${a.lat},${a.lon}););out center 60;`);
+  const KIND = { community_centre: 'Community centre', library: 'Library', townhall: 'Town hall', social_centre: 'Community centre', school: 'School', place_of_worship: 'Place of worship' };
+  WX.places = j2 ? j2.elements.filter(e => e.tags && e.tags.name).map(e => ({ name: e.tags.name, kind: e.tags.social_facility === 'shelter' ? 'Shelter' : KIND[e.tags.amenity] || 'Public building', ...pos(e) })).filter(p => p.lat) : [];
+  if (hosp.length) ls.set(key, { h: WX.hospitals, p: WX.places });
+  render();
 }
 const wcNow = () => WX.hours ? HS.windChill(WX.hours[0].temp, WX.hours[0].wind) : 32;
 const outdoorTemps = () => (WX.hours || []).map(h => h.temp);
@@ -368,7 +372,7 @@ function renderCheckOut() {
     reqType = 'noheat';
     F(i >= 0 && i <= 6 ? 3 : 2, 'thermometer-snowflake', 'No heating', `Hearth's heat-loss model, using tonight's forecast, says your home stays above ${T(lim)} for <b>${i < 0 ? 'at least 72 hours' : 'about ' + i + ' hours'}</b>${i >= 0 ? ` (until ${clock(H[i].t)})` : ''}.${(A.kids || A.elder) ? ` We use ${T(55)} because infants and older people lose heat faster.` : ''}`);
     heatBlock = `<div class="card" style="margin-top:12px;background:var(--soft);box-shadow:none"><div class="small mute">Safe at home for</div><div class="big" style="color:${i >= 0 && i <= 6 ? 'var(--crit)' : i >= 0 && i <= 18 ? 'var(--warn)' : 'var(--ok)'}">${i < 0 ? '72+ h' : i + ' h'}</div>${(() => { const lo = Math.min(...series.slice(0, 72)), loK = series.indexOf(lo), pct = i < 0 ? 100 : Math.max(3, i / 72 * 100); return `<div class="tl"><i style="width:${pct}%"></i>${i >= 0 ? '<b></b>' : ''}</div><div class="tl-l"><span>Now</span><span>${i < 0 ? 'Still warm enough at the end of the forecast (72 h)' : 'Too cold inside from about ' + clock(H[i].t)}</span></div><div class="tl-s"><div><b>${T(series[0])}</b><span>inside now</span></div><div><b>${T(lo)}</b><span>coldest inside, ${clock(H[Math.max(0, loK)].t)}</span></div><div><b>${T(lim)}</b><span>danger line</span></div></div>`; })()}
-      <ol class="small" style="padding-left:18px;margin:8px 0 0"><li><b>Now:</b> one small room, door shut, blankets over windows. Layers, hats, dry socks. Warm food and drinks.</li><li><b>Now:</b> no oven, grill or generator indoors for heat (carbon monoxide).</li>${i >= 0 ? `<li><b>By ${clock(H[Math.max(0, i - 3)].t)}:</b> let taps drip, open sink cabinets, fill jugs with water.</li><li><b>Before ${clock(H[Math.max(0, i - 2)].t)}:</b> leave for a warming shelter or someone with heat.</li>` : '<li>Your home should stay safe through the forecast, but leave if anyone feels unwell.</li>'}</ol><p class="tiny mute" style="margin:8px 0 0">Estimate from a physics model, not a guarantee. If you feel unsafe, leave early.</p></div>`;
+      ${i < 0 ? `<p class="small" style="margin:10px 0 0"><b style="color:var(--ok)">Nothing to do right now.</b> Your home stays warm enough for the whole forecast. If the power or heating fails later, answer "No" to the heating question again and Hearth will give you a plan.</p>` : `<ol class="small" style="padding-left:18px;margin:8px 0 0"><li><b>Now:</b> one small room, door shut, blankets over windows. Layers, hats, dry socks. Warm food and drinks.</li><li><b>Now:</b> no oven, grill or generator indoors for heat (carbon monoxide).</li>${i >= 0 ? `<li><b>By ${clock(H[Math.max(0, i - 3)].t)}:</b> let taps drip, open sink cabinets, fill jugs with water.</li><li><b>Before ${clock(H[Math.max(0, i - 2)].t)}:</b> leave for a warming shelter or someone with heat.</li>` : '<li>Your home should stay safe through the forecast, but leave if anyone feels unwell.</li>'}</ol>`}<p class="tiny mute" style="margin:8px 0 0">Estimate from a physics model, not a guarantee. If you feel unsafe, leave early.</p></div>`;
   }
   if (A.medpower) { F(2, 'plug-zap', 'Powered medical equipment', 'Keep backup batteries charged, tell your power company you depend on electricity, and plan which shelter with a generator you would go to. If power fails, go early.', ['Shelters with generators', '#me-help']); reqType = reqType || 'medpower'; }
   if (A.food === false || A.water === false) { F(2, 'package', 'Low on ' + [A.food === false && 'food', A.water === false && 'water'].filter(Boolean).join(' and '), 'You need 3 days of food that needs no cooking and 1 gallon (4 L) of water per person per day. Ask your community for supplies.'); reqType = reqType || 'supplies'; }
@@ -415,10 +419,11 @@ function renderHelp() {
       return row(s, 'house', s.open ? 'var(--ok)' : 'var(--mute)', s.open ? (free ? `${free} of ${s.capacity} spaces free` : 'Full') : 'Closed', s.open ? `<span class="cap"><i style="width:${pct}%;background:${pct > 90 ? 'var(--crit)' : pct > 70 ? 'var(--warn)' : 'var(--ok)'}"></i></span><span class="tiny" style="color:${stale ? 'var(--warn)' : 'var(--mute)'}">Verified ${ago(s.verifiedAt)}${stale ? '. Call ahead' : ''}</span>` : ''); }).join('')
       : (pl.length ? `<p class="small mute" style="margin:0 0 8px">No shelters listed by your community yet. These public buildings near you often open as warming centres: call or check before you go.</p>` + pl.map(p => row(p, p.kind === 'Library' ? 'library' : p.kind === 'Shelter' ? 'house' : 'landmark', 'var(--ok)', esc(p.kind))).join('') + '<p class="tiny mute" style="margin-top:8px">From OpenStreetMap.</p>' : `<div class="empty small">Your community hasn't listed shelters yet.${area().cc === 'US' ? ' In the U.S., call <b>211</b> to find a warming centre.' : ' Contact your local authority.'}</div>`);
   else if (helpTab === 'hosp') html = !WX.hospLoaded ? [1, 2, 3].map(() => '<div class="prow"><span class="ic skel"></span><span class="pt"><span class="skel" style="height:14px;width:70%;display:block"></span><span class="skel" style="height:11px;width:40%;display:block;margin-top:8px"></span></span></div>').join('')
-      : ho.length ? ho.map(h => row(h, 'hospital', 'var(--ice-t)', `Hospital${h.emergency === 'yes' ? ' · emergency department' : ''}`)).join('') + '<p class="tiny mute" style="margin-top:8px">From OpenStreetMap. In an emergency call ' + esc(S.num) + ' instead of driving.</p>'
-      : '<div class="empty small">No hospitals found within 30 km, or the map service is unreachable. Call ' + esc(S.num) + ' in an emergency.</div>';
+      : ho.length ? ho.map(h => row(h, 'hospital', 'var(--ice-t)', `${h.clinic ? 'Clinic' : 'Hospital'}${h.emergency === 'yes' ? ' · emergency department' : ''}`)).join('') + '<p class="tiny mute" style="margin-top:8px">From OpenStreetMap. In an emergency call ' + esc(S.num) + ' instead of driving.</p>'
+      : (WX.osmFail ? '<div class="empty small">Couldn\'t reach the map service just now.<br><button type="button" class="ci-l" id="osmRetry" style="margin-top:10px">Try again</button><br><span class="tiny">In an emergency call ' + esc(S.num) + '.</span></div>' : '<div class="empty small">No hospitals found within 80 km on OpenStreetMap. Call ' + esc(S.num) + ' in an emergency.</div>');
   else html = D().roads.length ? D().roads.slice().sort((x, y) => y.reportedAt - x.reportedAt).map(r => `<div class="prow" style="--c:${rd(r)[4]}"><span class="ic"><i data-lucide="${rd(r)[2]}"></i></span><span class="pt"><b>${esc(r.label)}</b><span class="small mute">${rd(r)[0]} · ${r.verified ? '<b style="color:var(--ok-t)">Verified</b>' : '<b style="color:var(--warn-t)">Unverified report</b>'} · ${ago(r.reportedAt)}</span></span></div>`).join('') : '<div class="empty small">No road reports yet.</div>';
   $('helpList').innerHTML = html;
+  if ($('osmRetry')) $('osmRetry').onclick = () => { WX.hospLoaded = false; renderHelp(); loadHospitals(); };
   $('helpList').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { helpSel = b.dataset.k; renderHelp(); ic(); });
   helpCard(sh.concat(ho, pl).find(p => p.key === helpSel), a, mp);
 }
@@ -517,8 +522,8 @@ const CF = [['cName', 'Name'], ['cAddr', 'Address'], ['cBlood', 'Blood type'], [
 CF.forEach(([id]) => { $(id).value = S.card[id] || ''; $(id).addEventListener('input', () => { S.card[id] = $(id).value; Store.saveSettings(); renderCard(); }); });
 $('cardForm').addEventListener('submit', e => e.preventDefault());
 function renderCard() {
-  renderFamily(); const famRow = (S.family || []).length ? `<dt>Family</dt><dd>${S.family.map(m => esc(m.name) + (m.age ? ' (' + esc(m.age) + ')' : '') + (m.cond && m.cond !== 'Normal' ? ' · <b style="color:#F2B36B">' + esc(m.cond) + '</b>' : '')).join('<br>')}</dd>` : '';
-  $('idCard').innerHTML = `<div class="row between"><b style="font-family:var(--serif);font-size:22px;font-weight:500">Emergency information</b><span class="pill" style="background:var(--red);color:#fff;border:0">Call ${esc(S.num)}</span></div><dl>${CF.map(([id, l]) => `<dt>${l}</dt><dd>${esc(S.card[id]) || '<span style="opacity:.55">not filled in</span>'}</dd>`).join('')}${famRow}</dl><button type="button" class="ghost sm" id="cardCopy" style="justify-self:start"><i data-lucide="copy"></i>Copy card text</button>`;
+  renderFamily(); $('mePrev').innerHTML = S.card.photo ? `<img src="${S.card.photo}" alt="">` : '<i data-lucide="camera"></i>'; const famRow = (S.family || []).length ? `<dt>Family</dt><dd>${S.family.map(m => esc(m.name) + (m.age ? ' (' + esc(m.age) + ')' : '') + (m.cond && m.cond !== 'Normal' ? ' · <b style="color:#F2B36B">' + esc(m.cond) + '</b>' : '')).join('<br>')}</dd>` : '';
+  $('idCard').innerHTML = `<div class="row between"><span style="display:flex;align-items:center;gap:12px">${S.card.photo ? `<img src="${S.card.photo}" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.3)">` : ''}<b style="font-family:var(--serif);font-size:22px;font-weight:500">Emergency information</b></span><span class="pill" style="background:var(--red);color:#fff;border:0">Call ${esc(S.num)}</span></div><dl>${CF.map(([id, l]) => `<dt>${l}</dt><dd>${esc(S.card[id]) || '<span style="opacity:.55">not filled in</span>'}</dd>`).join('')}${famRow}</dl><button type="button" class="ghost sm" id="cardCopy" style="justify-self:start"><i data-lucide="copy"></i>Copy card text</button>`;
   $('cardCopy').onclick = () => copyText('EMERGENCY INFO\n' + CF.map(([id, l]) => `${l}: ${S.card[id] || '-'}`).join('\n') + ((S.family || []).length ? '\nFamily: ' + S.family.map(m => `${m.name}${m.age ? ', ' + m.age : ''}${m.cond && m.cond !== 'Normal' ? ', ' + m.cond : ''}${m.notes ? ' (' + m.notes + ')' : ''}`).join('; ') : '') + '\nEmergency number: ' + S.num);
 }
 let ci = '', ciKind = '';
@@ -549,6 +554,8 @@ function famDialog(k) {
   if ($('famDel')) $('famDel').onclick = () => { S.family.splice(k, 1); Store.saveSettings(); $('formDlg').close(); renderFamily(); renderCard(); };
 }
 $('famAdd').onclick = () => famDialog(null);
+const shrink = (file, cb) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'), z = 160, r = Math.max(z / im.width, z / im.height); c.width = c.height = z; c.getContext('2d').drawImage(im, (z - im.width * r) / 2, (z - im.height * r) / 2, im.width * r, im.height * r); URL.revokeObjectURL(im.src); cb(c.toDataURL('image/jpeg', .8)); }; im.src = URL.createObjectURL(file); };
+$('meFile').onchange = e => { const f = e.target.files[0]; if (f) shrink(f, url => { S.card.photo = url; Store.saveSettings(); renderCard(); ic(); }); };
 
 /* =========================================================
    COMMUNITY
@@ -753,7 +760,7 @@ function renderOps() {
   list.forEach(x => seen.add(x.i.id));
   $('queue').querySelectorAll('[data-inc]').forEach(b => b.onclick = () => selectInc(b.dataset.inc, true));
   if (!selInc && list.length) selInc = list[0].i.id;
-  const mp = getMap('opsMap', { three: true, theme: 'satellite', zoom: 14 });
+  const mp = getMap('opsMap', { three: true, theme: 'night', zoom: 14 });
   renderDetail(all.find(x => x.i.id === selInc), mp);
   if (!mp) return;
   if (!mp.ctl) {
@@ -784,7 +791,12 @@ function selectInc(id, fly) {
   if (x && maps.opsMap) maps.opsMap.fly(x.lat, x.lon, Math.max(maps.opsMap.map.getZoom(), 16.8), { padding: { left: innerWidth > 900 ? 380 : 0, right: innerWidth > 1200 ? 420 : 0, top: 100, bottom: 40 } });
 }
 function renderDetail(x, mp) {
-  if (!x) { $('incDetail').innerHTML = '<div class="empty small">Select an incident on the map or in the queue.</div>'; if (mp) mp.clearGeo('oroute'); return; }
+  if (!x) { $('incDetail').innerHTML = D().incidents.some(i => i.status !== 'resolved') ? '<div class="empty small">Click a numbered pin on the map, or an incident in the queue, to see who needs help and send a team.</div>'
+    : `<div class="ops-help"><b>All quiet: no one has asked for help.</b><p class="small">This screen fills in by itself. When a resident presses <b>SOS</b>, or a neighbour or coordinator reports someone, it appears here within seconds with a priority score, and the nearest free team is suggested.</p>
+      <p class="small" style="margin:10px 0 4px"><b>How to read the map</b></p>
+      <div class="ops-leg"><span><i class="lg-pin" style="--c:#C8463D">87</i>Request for help, number = priority (higher is more urgent)</span><span><i class="lg-home" style="--c:#C0453B"></i>Household: colour shows its last welfare check</span><span><i class="lg-sq" style="--c:#5E8F6A"></i>Shelter</span><span><i class="lg-sq" style="--c:#4F7F93">+</i>Hospital</span><span><i class="lg-team"></i>Rescue team</span><span><i class="lg-road">✕</i>Road report</span></div>
+      ${staff() ? '<button type="button" class="ci-l" id="opsDemo" style="margin-top:12px">Load a practice scenario</button>' : ''}</div>`;
+    if ($('opsDemo')) $('opsDemo').onclick = () => { if (!D().area) D().area = area(); Store.loadDemo(); Object.values(maps).forEach(m => m.fitted = false); toast('Practice scenario loaded'); }; if (mp) mp.clearGeo('oroute'); return; }
   const { i, t, e } = x, db = D();
   const teams = db.teams.map(tm => ({ tm, d: HS.km(i, tm) })).sort((a, b) => (b.tm.available - a.tm.available) || a.d - b.d);
   const vols = HS.matchVolunteer({ lat: i.lat, lon: i.lon, needsVehicle: true, needsMedical: ['hypothermia', 'frostbite', 'medical', 'chest'].includes(i.type) }, db.volunteers).slice(0, 2);
@@ -832,9 +844,18 @@ function renderRoads() {
 }
 
 /* ---------- Planning ---------- */
-['alItem', 'alQty'].forEach(id => $(id).addEventListener('input', renderPlan));
+['alItem', 'alQty'].forEach(id => $(id).addEventListener('input', () => renderPlan(true)));
 let planEx = false;
-function renderPlan() {
+function renderPlanRows() {
+  const R = S.planRows || (S.planRows = []);
+  $('prList').innerHTML = R.length ? R.map((r, k) => `<div class="pr-r"><input data-pk="${k}" data-f="zone" value="${esc(r.zone)}" placeholder="Place or zone" aria-label="Place"><input data-pk="${k}" data-f="people" type="number" min="0" value="${r.people}" aria-label="People"><label class="ck small"><input type="checkbox" data-pk="${k}" data-f="care"${r.care ? ' checked' : ''}> Extra care</label><button type="button" class="ghost sm" data-pr="${k}" aria-label="Remove"><i data-lucide="x"></i></button></div>`).join('') : '<div class="tiny mute">No extra places added.</div>';
+  $('prList').querySelectorAll('[data-pk]').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => { const r = R[+el.dataset.pk], f = el.dataset.f; r[f] = f === 'care' ? el.checked : f === 'people' ? Math.max(0, +el.value || 0) : el.value; Store.saveSettings(); renderPlan(true); }));
+  $('prList').querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { R.splice(+b.dataset.pr, 1); Store.saveSettings(); renderPlanRows(); renderPlan(true); });
+  ic();
+}
+$('prAdd').onclick = () => { (S.planRows = S.planRows || []).push({ zone: '', people: 10, care: false }); Store.saveSettings(); renderPlanRows(); renderPlan(true); const ins = $('prList').querySelectorAll('input[data-f=zone]'); ins.length && ins[ins.length - 1].focus(); };
+function renderPlan(keepRows) {
+  if (!keepRows) renderPlanRows();
   const db = D(), item = $('alItem').value, qty = Math.max(0, +$('alQty').value || 0);
   const zones = {};
   db.households.forEach(h => {
@@ -843,10 +864,12 @@ function renderPlan() {
     zones[h.zone] = (zones[h.zone] || 0) + need;
   });
   db.incidents.filter(i => i.status !== 'resolved' && i.items && i.items[item]).forEach(i => { const h = db.households.find(x => x.label === i.locLabel); const z = h ? h.zone : 'Other requests'; zones[z] = (zones[z] || 0) + i.items[item]; });
+  const PF = { blankets: 1, heaters: .34, food: 1, water: 3 };
+  (S.planRows || []).filter(r => r.people > 0).forEach(r => { const z = r.zone.trim() || 'Unnamed place'; zones[z] = (zones[z] || 0) + r.people * PF[item] * (r.care ? 1.5 : 1); });
   let needs = Object.entries(zones).map(([id, n]) => ({ id, need: Math.round(n) })).filter(n => n.need > 0).sort((a, b) => b.need - a.need);
   const example = !needs.length && planEx; if (example) needs = [{ id: 'North Ridge (example)', need: { blankets: 64, heaters: 9, food: 22, water: 66 }[item] }, { id: 'River Flats (example)', need: { blankets: 41, heaters: 5, food: 12, water: 36 }[item] }, { id: 'Old Town (example)', need: { blankets: 23, heaters: 2, food: 6, water: 18 }[item] }];
   const res = HS.allocate(qty, needs), total = needs.reduce((s, n) => s + n.need, 0);
-  $('allocOut').innerHTML = (example ? '<div class="plan-ex small">Example numbers, to show how it works. Add households to plan for real.</div>' : '') + (needs.length ? `<p class="small"><b>Total need: ${total}</b> · available: ${qty}${qty < total ? ` · <span style="color:var(--crit)">short by ${total - qty}</span>` : ' · enough for everyone'}</p>` + res.map(r => `<div class="alloc"><div><b>${esc(r.id)}</b><div class="bar" style="margin-top:6px"><i style="width:${r.give / Math.max(...needs.map(n => n.need)) * 100}%;background:var(--ok)"></i><i style="width:${(r.need - r.give) / Math.max(...needs.map(n => n.need)) * 100}%;background:repeating-linear-gradient(45deg,var(--crit) 0 4px,transparent 4px 8px);opacity:.6"></i></div></div><div style="text-align:right"><b style="font-family:var(--num);font-size:24px">${r.give}</b><div class="tiny mute">of ${r.need} needed</div></div></div>`).join('') + '<p class="tiny mute" style="margin-top:8px">Proportional to need (largest-remainder rounding), so no zone is left with nothing. Striped = unmet need.</p>' : `<div class="empty small">No one in your community needs this yet: needs come from the households and supply requests your coordinators add.<div class="row" style="justify-content:center;gap:8px;margin-top:10px"><a class="ci-l" href="#com-homes">Add households</a><button type="button" class="ci-l" id="planExBtn">Show me with example numbers</button></div></div>`);
+  $('allocOut').innerHTML = (example ? '<div class="plan-ex small">Example numbers, to show how it works. Add households to plan for real.</div>' : '') + (needs.length ? `<p class="small"><b>Total need: ${total}</b> · available: ${qty}${qty < total ? ` · <span style="color:var(--crit)">short by ${total - qty}</span>` : ' · enough for everyone'}</p>` + res.map(r => `<div class="alloc"><div><b>${esc(r.id)}</b><div class="bar" style="margin-top:6px"><i style="width:${r.give / Math.max(...needs.map(n => n.need)) * 100}%;background:var(--ok)"></i><i style="width:${(r.need - r.give) / Math.max(...needs.map(n => n.need)) * 100}%;background:repeating-linear-gradient(45deg,var(--crit) 0 4px,transparent 4px 8px);opacity:.6"></i></div></div><div style="text-align:right"><b style="font-family:var(--num);font-size:24px">${r.give}</b><div class="tiny mute">of ${r.need} needed</div></div></div>`).join('') + '<p class="tiny mute" style="margin-top:8px">Proportional to need (largest-remainder rounding), so no zone is left with nothing. Striped = unmet need.</p>' : `<div class="empty small">Nothing to share out yet. Press “Add a place” above and enter how many people are there, or add households in the Community tab.<div class="row" style="justify-content:center;gap:8px;margin-top:10px"><a class="ci-l" href="#com-homes">Add households</a><button type="button" class="ci-l" id="planExBtn">Show me with example numbers</button></div></div>`);
   if ($('planExBtn')) $('planExBtn').onclick = () => { planEx = true; renderPlan(); };
   $('opsOutlook').innerHTML = outlookHtml(outlook());
   $('teamList').innerHTML = db.teams.map(t => `<div class="team"><i data-lucide="${t.kind === 'medical' ? 'ambulance' : t.kind === 'plow' ? 'truck' : 'shield'}"></i><div><b>${esc(t.name)}</b><div class="small mute">${db.incidents.filter(i => i.assignee && i.assignee.id === t.id && i.status !== 'resolved').map(i => HS.INCIDENT_TYPES[i.type].label).join(', ') || 'No active task'}</div></div><button type="button" class="sm ${t.available ? 'ok' : 'soft'}" data-ta="${t.id}">${t.available ? 'Available' : 'Busy'}</button></div>`).join('') || '<div class="empty small">No teams.</div>';

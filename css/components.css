@@ -213,3 +213,7 @@ body[data-surface=ops] .foot{background:#05111a}
 .plan-steps{margin:6px 0 12px;padding-left:18px;display:grid;gap:3px;color:var(--mute)}
 .plan-ex{padding:8px 12px;border-radius:10px;background:rgba(233,168,87,.14);color:#9A5A1C;margin-bottom:8px}
 .ci-l[hidden]{display:none!important}
+.plan-rows{margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--line)}
+.pr-r{display:grid;grid-template-columns:1fr 90px auto auto;gap:8px;align-items:center;margin-bottom:6px}
+.pr-r input{padding:8px 10px}
+.ops-help{padding:4px 2px}

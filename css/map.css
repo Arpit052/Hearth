@@ -216,3 +216,12 @@ body[data-view=ops] .foot,body[data-view=me-help] .foot{display:none}
 .mk-home.st-critical .mk-hp{animation:mkPulse 1.6s infinite}
 @keyframes mkPulse{0%{box-shadow:0 0 0 0 rgba(200,70,61,.6)}70%{box-shadow:0 0 0 12px rgba(200,70,61,0)}100%{box-shadow:0 0 0 0 rgba(200,70,61,0)}}
 .mk-road{font-weight:800}
+.ops-help b{font-size:15px}.ops-help p{margin:6px 0 0;color:var(--mute-2,#AEB8C1)}
+.ops-leg{display:grid;gap:7px;font-size:12.5px;color:var(--mute-2,#AEB8C1)}
+.ops-leg span{display:flex;align-items:center;gap:10px}
+.ops-leg i{flex:none;display:grid;place-items:center;font:800 10px var(--sans);font-style:normal;color:#fff}
+.lg-pin{width:24px;height:24px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c)}.lg-pin{line-height:0}
+.lg-home{width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c);border:2px solid #fff}
+.lg-sq{width:20px;height:20px;border-radius:6px;background:var(--c)}
+.lg-team{width:20px;height:20px;border-radius:50%;border:2px solid #5E8F6A;background:#1D262F}
+.lg-road{width:20px;height:20px;border-radius:5px;background:#C8463D}

@@ -12,7 +12,7 @@
   const F = { r: ['Noto Sans Regular'], b: ['Noto Sans Bold'], i: ['Noto Sans Italic'] };
 
   const PAL = {
-    terrain: { bg: '#F4F2EE', land: '#F1EFEA', wood: '#CFE5C3', grass: '#DDEBD2', park: '#C9E3BE', resid: '#EEEBE6', water: '#A6D3F2', waterLine: '#8CC3EA', bld: '#E5E2DC', bld3: '#DEDAD3', road: '#FFFFFF', roadMaj: '#FFFFFF', roadCase: '#DAD6CF', motor: '#FBD872', motorCase: '#E2B54C', rail: '#C9C4BB', bnd: '#B5ABC2', label: '#2F3337', labelSub: '#6E747A', halo: '#FFFFFF', water_l: '#3F7FB0', shadow: '#8A8070', hilite: '#FFFFFF', shade: .14 },
+    terrain: { bg: '#F4F2EE', land: '#F1EFEA', wood: '#CFE5C3', grass: '#DDEBD2', park: '#C9E3BE', resid: '#EEEBE6', water: '#A6D3F2', waterLine: '#8CC3EA', bld: '#E5E2DC', bld3: '#DEDAD3', road: '#FFFFFF', roadMaj: '#FFFFFF', roadCase: '#DAD6CF', motor: '#FBD872', motorCase: '#E2B54C', rail: '#C9C4BB', bnd: '#B5ABC2', label: '#2F3337', labelSub: '#6E747A', halo: '#FFFFFF', water_l: '#3F7FB0', shadow: '#9A9488', hilite: '#FFFFFF', shade: .06 },
     night: { bg: '#1B1E23', land: '#1F2329', wood: '#1E2B24', grass: '#202A23', park: '#1F2E25', resid: '#22262D', water: '#16324A', waterLine: '#1E4463', bld: '#2A2F37', bld3: '#30363F', road: '#3A404A', roadMaj: '#4A515C', roadCase: '#15181C', motor: '#9C7B3C', motorCase: '#2A2217', rail: '#3A404A', bnd: '#5A5E78', label: '#ECEEF1', labelSub: '#9AA2AB', halo: '#121418', water_l: '#7FB4DA', shadow: '#000000', hilite: '#7E8C99', shade: .3 },
     satellite: { label: '#FFFFFF', labelSub: '#E5ECEF', halo: '#111820', water_l: '#D8E7EE', road: 'rgba(255,255,255,.55)', roadMaj: 'rgba(255,255,255,.75)', motor: 'rgba(242,221,184,.9)', shade: .18, shadow: '#000', hilite: '#fff' }
   };
@@ -76,13 +76,14 @@
   function make(el, opts) {
     opts = opts || {};
     const status = document.createElement('div'); status.className = 'map-status'; status.hidden = true; el.appendChild(status);
-    const inst = { theme: opts.theme || 'terrain', groups: {}, geo: {}, three: opts.three !== false, failed: 0, ready: false, cbs: [] };
-    const map = new maplibregl.Map({ container: el, style: style(inst.theme), center: [opts.lon, opts.lat], zoom: opts.zoom || 12, pitch: inst.three ? 52 : 0, bearing: inst.three ? -12 : 0, maxPitch: 75, attributionControl: { compact: true }, cooperativeGestures: !!opts.cooperative, fadeDuration: 200 });
+    let saved = null; try { saved = localStorage.getItem('hearth.base'); } catch (e) {}
+    const inst = { theme: saved || opts.theme || 'terrain', groups: {}, geo: {}, three: opts.three !== false, failed: 0, ready: false, cbs: [] };
+    const map = new maplibregl.Map({ container: el, style: style(inst.theme), center: [opts.lon, opts.lat], zoom: opts.zoom || 12, pitch: inst.three ? 40 : 0, bearing: 0, maxPitch: 75, attributionControl: { compact: true }, cooperativeGestures: !!opts.cooperative, fadeDuration: 200 });
     inst.map = map;
     map.on('error', e => { if (e && e.sourceId) { inst.failed++; if (inst.failed > 3) { status.hidden = false; status.textContent = navigator.onLine ? 'Basemap unavailable right now. Hearth data is still shown.' : 'Offline: basemap unavailable. Hearth data is still shown.'; } } });
     map.on('data', e => { if (e.sourceId === 'ofm' && e.isSourceLoaded && inst.failed < 4) status.hidden = true; });
     function decorate() {
-      try { if (inst.three) map.setTerrain({ source: 'dem', exaggeration: 1.35 }); else map.setTerrain(null); } catch (e) {}
+      try { if (inst.three) map.setTerrain({ source: 'dem', exaggeration: 1.1 }); else map.setTerrain(null); } catch (e) {}
       try { map.setSky({ 'sky-color': inst.theme === 'night' ? '#0B1117' : '#DCE6EA', 'horizon-color': inst.theme === 'night' ? '#1A2530' : '#F3F0E9', 'fog-color': inst.theme === 'night' ? '#111820' : '#EDE9E0', 'sky-horizon-blend': .6, 'horizon-fog-blend': .7, 'fog-ground-blend': .25 }); } catch (e) {}
       Object.values(inst.geo).forEach(g => addGeo(g));
     }
@@ -126,13 +127,13 @@
       const cmp = host.querySelector('.mc-compass svg');
       map.on('rotate', () => cmp.style.transform = `rotate(${-map.getBearing()}deg)`); cmp.style.transform = `rotate(${-map.getBearing()}deg)`;
       host.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
-        if (a === 'in') map.zoomIn(); else if (a === 'out') map.zoomOut(); else if (a === 'north') map.easeTo({ bearing: 0, pitch: inst.three ? 52 : 0, duration: 700 });
+        if (a === 'in') map.zoomIn(); else if (a === 'out') map.zoomOut(); else if (a === 'north') map.easeTo({ bearing: 0, pitch: inst.three ? 40 : 0, duration: 700 });
         else if (a === '3d') { inst.set3D(!inst.three); b.setAttribute('aria-pressed', inst.three); } else if (a === 'loc' && o.locate) o.locate(); });
     };
     inst.basemaps = host => {
-      const names = [['terrain', 'Terrain'], ['satellite', 'Satellite'], ['night', 'Night']];
+      const names = [['terrain', 'Map'], ['satellite', 'Satellite'], ['night', 'Dark']];
       host.innerHTML = names.map(([k, l]) => `<button type="button" data-b="${k}" aria-pressed="${inst.theme === k}"><i class="bm bm-${k}"></i>${l}</button>`).join('');
-      host.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; inst.setTheme(b.dataset.b); host.querySelectorAll('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+      host.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; inst.setTheme(b.dataset.b); try { localStorage.setItem('hearth.base', b.dataset.b); } catch (er) {} host.querySelectorAll('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     };
     return inst;
   }
