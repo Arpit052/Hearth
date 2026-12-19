@@ -61,7 +61,8 @@
         <div class="hx-cap6">
           <a class="hx-word" href="#welcome" aria-label="Hearth home"><svg class="hx-word-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#hx-mark"/></svg><span class="hx-word-t">Hearth</span></a>
           <span class="hx-sep" aria-hidden="true"></span>
-          <div class="hx-when"><b id="hxClock">–</b><span><span id="hxDay"></span> <span id="hxDate"></span><span id="hxCondS"></span></span><span id="hxTz" hidden></span><span id="skyTxt" hidden></span></div>
+          <button type="button" class="hx-when" id="hxWhen" aria-haspopup="dialog" aria-expanded="false" title="Change time zone"><b><span id="hxClock">–</span> <i id="hxTzS"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></b><span><span id="hxDay"></span> <span id="hxDate"></span><span id="hxCondS"></span></span><span id="hxTz" hidden></span><span id="skyTxt" hidden></span></button>
+          <div class="hx-tzp" id="hxTzp" role="dialog" aria-label="Choose a time zone" hidden><input id="hxTzQ" type="search" placeholder="Search city or zone…" aria-label="Search time zones" autocomplete="off"><div class="hx-tzl" id="hxTzL" role="listbox"></div></div>
         </div>
         <nav class="hx-links" aria-label="Sections"><button type="button" data-go="problem">The problem</button><button type="button" data-go="how">How it works</button><button type="button" data-go="platform">Platform</button><button type="button" data-go="preview">Preview</button></nav>
         <div class="hx-acts">
@@ -132,22 +133,13 @@
           </ol>
           <p class="story-note">Hearth runs this heat-loss model for every home on its map, using the live forecast. It tells families when to leave, and tells responders whose door to knock on first.</p>
         </div>
-        <div class="story-vis" aria-hidden="true">
-          <svg viewBox="0 0 420 420" class="house" id="house">
-            <defs><linearGradient id="roomWarm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a5532"/><stop offset="1" stop-color="#4a3320"/></linearGradient><linearGradient id="roomCold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b7283"/><stop offset="1" stop-color="#34475a"/></linearGradient><radialGradient id="lamp"><stop offset="0" stop-color="#E9A857" stop-opacity=".55"/><stop offset="1" stop-color="#E9A857" stop-opacity="0"/></radialGradient></defs>
-            <path d="M40 180 210 50 380 180" fill="none" stroke="#132130" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="70" y="170" width="280" height="200" fill="url(#roomCold)"/>
-            <rect x="70" y="170" width="280" height="200" fill="url(#roomWarm)" id="warmRoom"/>
-            <circle cx="210" cy="250" r="140" fill="url(#lamp)" id="lampGlow"/>
-            <rect x="105" y="205" width="70" height="80" rx="2" fill="#2A3A4C" stroke="#5A6B7E" stroke-width="2"/>
-            <g id="frost" opacity="0"><path d="M105 205h70v80h-70z" fill="#A9D8E8" opacity=".25"/><path d="M110 210l14 10m-6-12 3 9m40 66 12-8m-4 12 4-10M150 210l10 6" stroke="#132130" stroke-width="1.5" stroke-linecap="round"/></g>
-            <g fill="#E9A857" id="sitter"><circle cx="262" cy="268" r="13"/><path d="M236 330a26 26 0 0 1 52 0z"/></g>
-            <rect x="70" y="330" width="280" height="40" fill="#3B4B5E"/>
-            <path d="M40 370h340" stroke="#132130" stroke-width="3" stroke-linecap="round"/>
-            <g transform="translate(318 196)"><rect x="-6" y="0" width="12" height="110" rx="6" fill="#2A3A4C" stroke="#5A6B7E" stroke-width="2"/><rect x="-3" y="20" width="6" height="86" rx="3" fill="#E9A857" id="merc"/><circle cx="0" cy="112" r="11" fill="#E9A857" id="bulb"/></g>
-          </svg>
-          <div class="temp"><span class="num" id="storyT">68°F</span><span class="label" id="storyH">Indoor · hour 0</span></div>
+        <div class="story-vis sv2">
+          <div class="sv-head"><span class="label">Indoor temperature after the heating stops</span><span class="sv-out">Outside: <b id="svOut">0°F</b></span></div>
+          <div class="sv-read"><b class="num" id="storyT">68°F</b><span class="sv-chip" id="svChip">Comfortable</span><span class="sv-h" id="storyH">Hour 0</span></div>
+          <svg viewBox="0 0 520 300" class="sv-chart" id="svChart" role="img" aria-label="Indoor temperature falls from 68 degrees to below 50 within about eight hours"></svg>
+          <div class="sv-leg"><span><i style="background:#5BB98C"></i>Comfortable</span><span><i style="background:#E8A23A"></i>Cold: older adults and babies at risk</span><span><i style="background:#E5484D"></i>Danger: hypothermia</span></div>
         </div>
+      </div>
       </div>
     </div>
   </section>
@@ -213,7 +205,7 @@
 
   <!-- 6 · FINAL CTA -->
   <section class="ln-final" id="final">
-    <div class="ln-wrap final-in">
+    <div class="ln-wrap final-in" hidden>
       <svg class="final-mark" viewBox="0 0 64 64" aria-hidden="true" id="finalMark" style="color:#F3F0E9"><use href="#hx-mark"/></svg>
       <h2 class="final-h">No one left<br>in the <em>cold.</em></h2>
       <div class="hero-ctas" style="justify-content:center"><a class="btn-amber ln-btn big" href="#me">Get protected</a><a class="ln-ghost" href="#com">For coordinators</a><a class="ln-ghost" href="#ops">For rescue teams</a></div>
@@ -222,7 +214,7 @@
       <p class="small mute" id="setupNote" style="text-align:center">Staff demo code for the community and rescue views: <span class="num">2026</span></p>
     </div>
     <footer class="ln-foot ln-wrap">
-      <div><a class="logo" href="#welcome"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#hx-mark"/></svg><b>Hearth</b></a><p class="small mute">Built for Hackstead Winterfest. Guidance, not diagnosis: in danger, call your emergency number.</p><p class="small"><a href="brand/index.html">Brand identity</a></p></div>
+      <div><a class="logo" href="#welcome"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#hx-mark"/></svg><b>Hearth</b></a><p class="small mute">Built for Hackstead Winterfest. Guidance, not diagnosis: in danger, call your emergency number.</p></div>
       <div class="srcs small mute"><span class="label">Sources</span>
         <a href="https://www.dshs.texas.gov/sites/default/files/news/updates/SMOC_FebWinterStorm_MortalitySurvReport_12-30-21.pdf">Texas DSHS: February 2021 winter storm-related deaths</a>
         <a href="https://www.cdc.gov/mmwr/preview/mmwrhtml/mm6406a2.htm">CDC MMWR: Hypothermia-related deaths, Wisconsin 2014</a>
