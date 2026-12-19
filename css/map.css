@@ -239,3 +239,20 @@ body[data-view=ops] .foot,body[data-view=me-help] .foot{display:none}
 .d-act{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px!important;border-radius:10px!important;border:1px solid rgba(255,255,255,.14)!important;background:rgba(255,255,255,.06)!important;color:#EEF2F5!important;font:600 13px var(--sans)!important;text-decoration:none;cursor:pointer}
 .d-act svg{width:15px;height:15px}.d-act:hover{background:rgba(255,255,255,.12)!important}
 .d-act.pri{background:#fff!important;color:#11161C!important;border-color:#fff!important}
+/* queue badge: position + severity word */
+.cmd-left .queue .inc-s{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:48px!important;line-height:1}
+.inc-s b{font-size:17px}.inc-s small{font:700 8.5px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;opacity:.9}
+.grid-cols-fix{}
+/* reasons with condition chips */
+.why-r{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.why-r em{flex:none;font-style:normal;font:700 10.5px/1 var(--sans);padding:4px 8px;border-radius:99px;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.why-r em:empty{display:none}
+.dscore b{font:400 30px/1 var(--serif,Fraunces),serif!important}
+/* cheaper marker pulses: transform/opacity on a pseudo element instead of animating shadows */
+.mk-home.st-critical .mk-hp{animation:none!important;position:relative}
+.mk-home.st-critical .mk-hp::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(229,72,77,.7);animation:mkRing 1.8s ease-out infinite;will-change:transform,opacity}
+@keyframes mkRing{from{transform:scale(.7);opacity:1}to{transform:scale(1.6);opacity:0}}
+.maplibregl-marker{will-change:transform}
+.cmd-left .queue .inc{grid-template-columns:62px minmax(0,1fr)!important}
+.inc-s small{font-size:8px!important;letter-spacing:.03em!important}
+.dscore{margin-right:34px}

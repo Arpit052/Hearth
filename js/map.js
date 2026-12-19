@@ -24,7 +24,7 @@
       hs: { type: 'raster-dem', tiles: DEM, encoding: 'terrarium', tileSize: 256, maxzoom: 14, attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>' },
       dem: { type: 'raster-dem', tiles: DEM, encoding: 'terrarium', tileSize: 256, maxzoom: 14 }
     };
-    if (sat) src.sat = { type: 'raster', tiles: SAT, tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' };
+    if (sat) src.sat = { type: 'raster', tiles: SAT, tileSize: 256, maxzoom: 17, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' };
     const w = (a, b) => ['interpolate', ['exponential', 1.5], ['zoom'], 8, a, 18, b];
     const cls = (...c) => ['match', ['get', 'class'], c, true, false];
     const L = [{ id: 'bg', type: 'background', paint: { 'background-color': sat ? '#1b2228' : p.bg } }];
@@ -78,7 +78,7 @@
     const status = document.createElement('div'); status.className = 'map-status'; status.hidden = true; el.appendChild(status);
     let saved = null; try { saved = localStorage.getItem('hearth.base'); } catch (e) {}
     const inst = { theme: saved || opts.theme || 'terrain', groups: {}, geo: {}, three: opts.three !== false, failed: 0, ready: false, cbs: [] };
-    const map = new maplibregl.Map({ container: el, style: style(inst.theme), center: [opts.lon, opts.lat], zoom: opts.zoom || 12, pitch: inst.three ? 40 : 0, bearing: 0, maxPitch: 75, attributionControl: { compact: true }, cooperativeGestures: !!opts.cooperative, fadeDuration: 200 });
+    const map = new maplibregl.Map({ container: el, style: style(inst.theme), center: [opts.lon, opts.lat], zoom: opts.zoom || 12, pitch: inst.three ? 40 : 0, bearing: 0, maxPitch: 60, maxZoom: 18.5, attributionControl: { compact: true }, cooperativeGestures: !!opts.cooperative, fadeDuration: 0, pixelRatio: Math.min(devicePixelRatio || 1, 1.5), renderWorldCopies: false, maxTileCacheSize: 120, refreshExpiredTiles: false, crossSourceCollisions: false });
     inst.map = map;
     map.on('error', e => { if (e && e.sourceId) { inst.failed++; if (inst.failed > 3) { status.hidden = false; status.textContent = navigator.onLine ? 'Basemap unavailable right now. Hearth data is still shown.' : 'Offline: basemap unavailable. Hearth data is still shown.'; } } });
     map.on('data', e => { if (e.sourceId === 'ofm' && e.isSourceLoaded && inst.failed < 4) status.hidden = true; });
@@ -101,20 +101,27 @@
     inst.clearGeo = id => { const g = inst.geo[id]; if (!g) return; delete inst.geo[id]; inst.onReady(() => { g.layers.forEach(l => map.getLayer(l.id) && map.removeLayer(l.id)); map.getSource(id) && map.removeSource(id); }); };
     inst.setVisible = (id, on) => { const g = inst.geo[id]; if (g) g.layers.forEach(l => { l.layout = Object.assign({}, l.layout, { visibility: on ? 'visible' : 'none' }); map.getLayer(l.id) && map.setLayoutProperty(l.id, 'visibility', on ? 'visible' : 'none'); }); };
     /* DOM markers by group */
+    // markers are reused between renders: only new or changed ones touch the DOM (rebuilding them all made panning stutter)
     inst.setMarkers = (group, items) => {
-      (inst.groups[group] || []).forEach(m => m.remove());
-      inst.groups[group] = items.map(it => {
+      const old = inst.mk || (inst.mk = {}), prev = old[group] || new Map(), next = new Map();
+      items.forEach(it => {
+        const sig = [it.lat.toFixed(6), it.lon.toFixed(6), it.cls, it.html, it.color, it.title, it.popup, it.anchor].join('|');
+        let rec = prev.get(sig);
+        if (rec) { prev.delete(sig); rec.el._cb = it.onClick ? () => it.onClick(it) : null; next.set(sig, rec); return; }
         const e = document.createElement(it.onClick ? 'button' : 'div');
         e.className = 'mk ' + (it.cls || ''); e.innerHTML = it.html || ''; if (it.color) e.style.setProperty('--c', it.color);
         if (it.title) { e.setAttribute('aria-label', it.title); e.title = it.title; }
-        if (it.onClick) { e.type = 'button'; e.addEventListener('click', ev => { ev.stopPropagation(); it.onClick(it); }); }
-        const m = new maplibregl.Marker({ element: e, anchor: it.anchor || 'center' }).setLngLat([it.lon, it.lat]).addTo(map);
-        if (it.popup) m.setPopup(new maplibregl.Popup({ offset: 16, closeButton: false, className: 'hpop' }).setHTML(it.popup));
-        return m;
+        if (it.onClick) { e.type = 'button'; e._cb = () => it.onClick(it); e.addEventListener('click', ev => { ev.stopPropagation(); e._cb && e._cb(); }); }
+        const mk = new maplibregl.Marker({ element: e, anchor: it.anchor || 'center' }).setLngLat([it.lon, it.lat]).addTo(map);
+        if (it.popup) mk.setPopup(new maplibregl.Popup({ offset: 16, closeButton: false, className: 'hpop' }).setHTML(it.popup));
+        next.set(sig, { m: mk, el: e });
       });
+      prev.forEach(r => r.m.remove());
+      old[group] = next; inst.groups[group] = [...next.values()].map(r => r.m);
+      if (inst.hidden && inst.hidden[group]) inst.groups[group].forEach(x => x.getElement().style.display = 'none');
     };
-    inst.showGroup = (group, on) => (inst.groups[group] || []).forEach(m => m.getElement().style.display = on ? '' : 'none');
-    inst.fit = (pts, o) => { if (!pts.length) return; const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.lon, p.lat])); map.fitBounds(b, Object.assign({ padding: 80, maxZoom: 14.5, duration: 0, pitch: inst.three ? 52 : 0, bearing: inst.three ? -12 : 0 }, o)); };
+    inst.showGroup = (group, on) => { (inst.hidden || (inst.hidden = {}))[group] = !on; (inst.groups[group] || []).forEach(m => m.getElement().style.display = on ? '' : 'none'); };
+    inst.fit = (pts, o) => { if (!pts.length) return; const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.lon, p.lat])); map.fitBounds(b, Object.assign({ padding: 80, maxZoom: 14.5, duration: 0, pitch: inst.three ? 40 : 0, bearing: 0 }, o)); };
     inst.fly = (lat, lon, z, o) => map.flyTo(Object.assign({ center: [lon, lat], zoom: z || Math.max(map.getZoom(), 14), speed: 1.2, curve: 1.4, essential: true }, o));
     inst.resize = () => map.resize();
     /* controls: zoom, compass, 3D, locate, basemap */
