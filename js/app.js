@@ -761,7 +761,17 @@ function opsSuggestions() {
   db.incidents.filter(i => (i.status === 'assigned' || i.status === 'enroute') && i.assignee).slice(0, 2).forEach(i => { const z = (db.households.find(h => h.label === i.locLabel) || {}).zone, who = i.assignee.name.split(' (')[0]; out.push({ ico: 'truck', k: 'Team moving', ti: `${who} heading to ${nm(i.locLabel) || 'a call'}`, t: `A rescue team is on the way to ${nm(i.locLabel) || 'a call'}. Please keep the road clear and move parked cars if you can. Do not follow the vehicle.`, zone: z || '', lv: 'info' }); });
   db.roads.filter(r => r.status === 'blocked' && r.verified).slice(0, 2).forEach(r => out.push({ ico: 'octagon-x', k: 'Road closed', ti: `Road closed: ${nm(r.label)}`, t: `${nm(r.label)} is closed${r.note ? ' (' + r.note + ')' : ''}. Please use another route and only drive if you have to.`, zone: r.zone || '', lv: 'critical' }));
   db.shelters.filter(x => x.open).slice(0, 2).forEach(x => out.push({ ico: 'house', k: 'Shelter open', ti: `${nm(x.name)} is open`, t: `Warming shelter open with ${Math.max(0, x.capacity - x.occupancy)} spaces free. Bring medicines, phone charger and warm layers. Pets on a lead are welcome.`, zone: '', lv: 'info' }));
-  out.push({ ico: 'shield-alert', k: 'Safety', ti: 'Stay indoors tonight', t: 'Travel is dangerous. Stay inside, keep one room warm, and check on neighbours by phone. Call the emergency number if anyone is in danger.', zone: '', lv: 'warning' });
+  out.forEach(x => x.live = 1);
+  // ready-to-edit messages that always fit a winter emergency, after the live ones
+  const ready = [
+    { ico: 'shield-alert', k: 'Safety', ti: 'Stay indoors tonight', t: 'Travel is dangerous. Stay inside, keep one room warm, and check on neighbours by phone. Call the emergency number if anyone is in danger.', zone: '', lv: 'warning' },
+    { ico: 'octagon-x', k: 'Road closed', ti: 'Road closed by snow and ice', t: 'A road in your area is closed. Please use another route and only drive if you have to. We will post when it reopens.', zone: '', lv: 'critical' },
+    { ico: 'house', k: 'Shelter open', ti: 'Warming shelter is open', t: 'A warming shelter is open for anyone without heat. Bring medicines, a phone charger and warm layers. Ask us if you need a ride.', zone: '', lv: 'info' },
+    { ico: 'zap-off', k: 'Power cut', ti: 'Power is out in parts of the area', t: 'Keep one room warm and close the doors to it. Never use a generator, grill or camp stove indoors. Check on neighbours who live alone.', zone: '', lv: 'warning' },
+    { ico: 'truck', k: 'Teams out', ti: 'Rescue teams are working in your area', t: 'Please keep roads clear and move parked cars if you can. Stay off the streets so emergency vehicles can get through.', zone: '', lv: 'info' },
+    { ico: 'users', k: 'Neighbours', ti: 'Please check on your neighbours', t: 'Look in on older people, families with babies and anyone living alone. If someone needs help, report it in Hearth or call the emergency number.', zone: '', lv: 'info' }
+  ];
+  ready.forEach(r => { if (out.length < 6 && !out.some(x => x.k === r.k)) out.push(r); });
   return out.slice(0, 6);
 }
 const LVN = { info: 'Info', warning: 'Warning', critical: 'Urgent' }, LVI = { info: 'info', warning: 'siren', critical: 'triangle-alert' };
@@ -771,7 +781,7 @@ function onPreview() {
   const to = $('onTo').value, hs = to ? D().households.filter(h => h.zone === to) : D().households, n = hs.reduce((x, h) => x + h.people, 0);
   const ti = $('onTitle').value.trim(), tx = $('onText').value.trim(), lv = $('onLevel').value;
   $('onCount').textContent = $('onText').value.length + ' / 500';
-  $('onReach').innerHTML = `<i data-lucide="users"></i>Reaches ${to ? esc(to) : 'everyone'}: about ${n} people in ${hs.length} homes`;
+  $('onReach').innerHTML = `<i data-lucide="users"></i>${hs.length ? `Reaches ${to ? esc(to) : 'everyone'}: about ${n} people in ${hs.length} homes` : 'Reaches everyone who opens Hearth in this area'}`;
   $('onSend').disabled = !(ti || tx);
   $('onPrev').innerHTML = ti || tx ? `<div class="news ${lv}"><i data-lucide="siren"></i><div><b>${lv === 'critical' ? 'Urgent: ' : ''}${esc(ti)}</b>${tx ? `<div class="on3-pt">${esc(tx)}</div>` : ''}<div class="tiny mute">Rescue team update${to ? ' · ' + esc(to) : ''} · just now</div></div></div>` : '<div class="on3-ph">Your update will appear here, exactly as residents see it.</div>';
   ic();
@@ -783,7 +793,7 @@ function renderOpsNews() {
   $('onToSeg').innerHTML = [''].concat(zones).map(z => `<button type="button" data-z="${esc(z)}" aria-pressed="${z === cur}">${z ? esc(z) : 'Everyone'}</button>`).join('');
   $('onToSeg').querySelectorAll('[data-z]').forEach(b => b.onclick = () => setTo(b.dataset.z));
   const S2 = opsSuggestions();
-  $('onTpl').innerHTML = S2.map((x, k) => `<button type="button" class="on3-s lv-${x.lv}" data-k="${k}"><span class="on3-si"><i data-lucide="${x.ico}"></i></span><span><small>${esc(x.k)}</small><b>${esc(x.ti)}</b></span></button>`).join('');
+  $('onTpl').innerHTML = S2.map((x, k) => `<button type="button" class="on3-s lv-${x.lv}" data-k="${k}"><span class="on3-si"><i data-lucide="${x.ico}"></i></span><span><small>${esc(x.k)}${x.live ? '<em class="on3-live">Live</em>' : ''}</small><b>${esc(x.ti)}</b></span></button>`).join('');
   $('onTpl').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = S2[+b.dataset.k]; $('onTitle').value = x.ti; $('onText').value = x.t; $('onTpl').querySelectorAll('[data-k]').forEach(y => y.classList.toggle('on', y === b)); setLv(x.lv); setTo(x.zone); });
   const L = D().news.filter(n => n.from === 'rescue').sort((a, b) => b.createdAt - a.createdAt);
   $('onList').innerHTML = L.length ? L.map(n => `<div class="on-post ${esc(n.level)}"><span class="on-ic"><i data-lucide="${LVI[n.level] || 'info'}"></i></span><div>${n.title ? `<b class="on3-lt">${esc(n.title)}</b>` : ''}${n.text ? `<p>${esc(n.text)}</p>` : ''}<div class="on-meta"><span class="on-lv">${LVN[n.level] || n.level}</span><span><i data-lucide="users"></i>${n.zone ? esc(n.zone) : 'Everyone'}</span><span><i data-lucide="clock"></i>${ago(n.createdAt)}</span></div></div><button type="button" class="ghost sm" data-odel="${n.id}" aria-label="Remove this update"><i data-lucide="trash-2"></i></button></div>`).join('') : '<div class="empty small">Nothing sent yet.</div>';
