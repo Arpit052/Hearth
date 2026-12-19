@@ -149,12 +149,16 @@ const SUB = {
   ops: [['ops', 'radar', 'Command'], ['ops-roads', 'construction', 'Roads'], ['ops-plan', 'scale', 'Resource planning'], ['ops-news', 'megaphone', 'Updates']]
 };
 let view = 'welcome';
-const staff = () => { try { return sessionStorage.getItem('hearth.staff') === '1'; } catch (e) { return window._staff; } };
+// which staff level this browser tab has unlocked: 'com' (coordinator) or 'ops' (rescue team). The server decides.
+const myRole = () => { try { return sessionStorage.getItem('hearth.role') || ''; } catch (e) { return window._role || ''; } };
+const staff = () => !!myRole();
+const canOpen = r => r === 'ops' ? myRole() === 'ops' : r === 'com' ? !!myRole() : true;
+const GATE = { com: ['Community access', 'Households, welfare checks and shelters show where vulnerable people live, so this view is for coordinators.'], ops: ['Rescue team access', 'The dispatch view shows every emergency with names and locations, so it is for rescue teams only.'] };
 function route() {
   let v = location.hash.slice(1);
   if (!ROUTES[v]) v = 'welcome';
   const role = ROUTES[v].role;
-  if ((role === 'com' || role === 'ops') && !staff()) { pendingRoute = v; $('gateErr').textContent = ''; $('gateCode').value = ''; $('gateDlg').showModal(); return; }
+  if (!canOpen(role)) { gateHint(); pendingRoute = v; $('gateErr').textContent = ''; $('gateCode').value = ''; $('gateTitle').textContent = GATE[role][0]; $('gateWhy').textContent = GATE[role][1]; $('gateDlg').showModal(); setTimeout(() => $('gateCode').focus(), 50); return; }
   view = v;
   if (v === 'welcome') { S.seenWelcome = true; Store.saveSettings(); }
   document.body.dataset.surface = role === 'ops' ? 'ops' : 'me';
@@ -170,11 +174,23 @@ function route() {
   document.documentElement.style.setProperty('--topH', $('top').offsetHeight + 'px');
   render(); window.scrollTo(0, 0); enter(v); moveRind();
 }
-let pendingRoute = null;
-$('gateForm').addEventListener('submit', e => {
+let pendingRoute = null, hintDone = false;
+// on the public demo, the sign-in screen tells judges and testers the two codes (the server only shares them while they are the defaults)
+function gateHint() { if (hintDone) return; hintDone = true; fetch('api/health', { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.demoCodes) { $('gateHint').innerHTML = `Demo codes: Community <b>${esc(j.demoCodes.community)}</b> · Rescue team <b>${esc(j.demoCodes.rescue)}</b>. A real deployment gives each person their own account.`; $('gateHint').hidden = false; } }).catch(() => { hintDone = false; }); }
+$('gateForm').addEventListener('submit', async e => {
   e.preventDefault();
-  if ($('gateCode').value.trim() === '2026') { try { sessionStorage.setItem('hearth.staff', '1'); sessionStorage.setItem('hearth.staffCode', $('gateCode').value.trim()); } catch (er) { window._staff = true; } $('gateDlg').close(); const r = pendingRoute; pendingRoute = null; if (location.hash.slice(1) === r) route(); else location.hash = r; }
-  else $('gateErr').textContent = 'That code is not right.';
+  const code = $('gateCode').value.trim(), need = ROUTES[pendingRoute] ? ROUTES[pendingRoute].role : 'com', btn = $('gateForm').querySelector('[type=submit]');
+  if (!code) { $('gateErr').textContent = 'Enter your access code.'; return; }
+  btn.disabled = true; $('gateErr').textContent = '';
+  let role = null;
+  try { const r = await fetch('api/auth', { method: 'POST', headers: { 'X-Hearth-Staff': code } }); const j = await r.json(); if (r.status === 429) { $('gateErr').textContent = j.error; return; } role = j.role; }
+  catch (er) { $('gateErr').textContent = "Can't check the code right now. Check your connection and try again."; return; }
+  finally { btn.disabled = false; }
+  if (role !== 'com' && role !== 'ops') { $('gateErr').textContent = 'That code is not right.'; return; }
+  if (need === 'ops' && role !== 'ops') { $('gateErr').textContent = 'That is the community code. The rescue view needs the rescue team code.'; return; }
+  try { sessionStorage.setItem('hearth.role', role); sessionStorage.setItem('hearth.staffCode', code); } catch (er) { window._role = role; }
+  Store.sync.rekey();
+  $('gateDlg').close(); const r = pendingRoute; pendingRoute = null; if (location.hash.slice(1) === r) route(); else location.hash = r;
 });
 $('gateDlg').addEventListener('close', () => { if (pendingRoute) { pendingRoute = null; location.hash = 'me'; } });
 document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) c.closest('dialog').close(); });
@@ -591,7 +607,7 @@ function outlookHtml(o) {
 }
 function renderCom() {
   const db = D(), hs = db.households;
-  $('comSub').textContent = hs.length ? `${hs.length} households · ${hs.reduce((s, h) => s + h.people, 0)} residents · ${area().name}${db.demo ? ' · demo data' : ''}` : 'No households yet. Add them, or load the demo neighbourhood from the welcome page.';
+  $('comSub').innerHTML = hs.length ? esc(`${hs.length} households · ${hs.reduce((s, h) => s + h.people, 0)} residents · ${area().name}${db.demo ? ' · demo data' : ''}`) : 'No households yet. Add them, or <button type="button" class="ci-l" data-practice>load a practice scenario</button> to try it.';
   const cnt = k => hs.filter(h => h.status === k).length;
   const overdue = hs.filter(h => h.status !== 'safe' || !h.lastCheck || Date.now() - h.lastCheck > 12 * 3600e3).filter(h => !h.lastCheck || Date.now() - h.lastCheck > 3 * 3600e3).length;
   const K = [['safe', 'Safe'], ['needs', 'Needs assistance'], ['unchecked', 'Not checked'], ['critical', 'Critical'], ['unreachable', 'Unreachable']];
@@ -639,7 +655,7 @@ function renderHomes() {
   const seg = h => `<div class="hseg">${ST.map(k => `<button type="button" data-h="${h.id}" data-s="${k}" style="--c:${STHEX[k]}" aria-pressed="${h.status === k}">${LBL[k]}</button>`).join('')}</div>`;
   const style = (() => { try { return 'table'; } catch (er) { return 'cards'; } })();
   $('hhList').className = 'hh-' + style + ' hv-' + HHV;
-  $('hhList').innerHTML = !hs.length ? '<div class="empty small">No households match. Add one with the button above.</div>'
+  $('hhList').innerHTML = !hs.length ? '<div class="empty small">No households match. Add one with the button above' + (D().households.length ? '' : ', or <button type="button" class="ci-l" data-practice>load a practice scenario</button>') + '.</div>'
     : style === 'table' ? `${HHV === 'b' ? '<div class="ht-head"><span>Location</span><span>Who lives here</span><span>Situation</span><span>Welfare check</span></div>' : '<div class="ht-head"><span>Location</span><span>Household</span><span>Welfare check</span></div>'}` + hs.map(({ h, e }) => `<div class="ht-row" style="--c:${STHEX[h.status]}">
         <div class="ht-loc"><span class="ht-pin"><i data-lucide="map-pin"></i></span><div><b>${esc(h.label.replace('Sample: ', ''))}</b><small>${esc(h.zone || 'No zone')}${h.phone ? ' · ' + esc(h.phone) : ''}</small></div></div>
         ${(() => { const N = needs(h), care = N.filter(x => x[2] === 'care'), bad = N.filter(x => x[2] === 'bad'), good = N.filter(x => x[2] === 'good');
@@ -889,8 +905,8 @@ function renderDetail(x, mp) {
     : `<div class="ops-help"><b>All quiet: no one has asked for help.</b><p class="small">This screen fills in by itself. When a resident presses <b>SOS</b>, or a neighbour or coordinator reports someone, it appears here within seconds with a priority score, and the nearest free team is suggested.</p>
       <p class="small" style="margin:10px 0 4px"><b>How to read the map</b></p>
       <div class="ops-leg"><span><i class="lg-pin" style="--c:#C8463D">87</i>Request for help: number = how critical, out of 100 (higher = help first)</span><span><i class="lg-home" style="--c:#C0453B"></i>Household: colour shows its last welfare check</span><span><i class="lg-sq" style="--c:#5E8F6A"></i>Shelter</span><span><i class="lg-sq" style="--c:#4F7F93">+</i>Hospital</span><span><i class="lg-team"></i>Rescue team</span><span><i class="lg-road">✕</i>Road report</span></div>
-      ${staff() ? '<button type="button" class="ci-l" id="opsDemo" style="margin-top:12px">Load a practice scenario</button>' : ''}</div>`;
-    if ($('opsDemo')) $('opsDemo').onclick = () => { if (!D().area) D().area = area(); Store.loadDemo(); Object.values(maps).forEach(m => m.fitted = false); toast('Practice scenario loaded'); }; if (mp) mp.clearGeo('oroute'); return; }
+      ${staff() ? '<button type="button" class="ci-l" id="opsDemo" data-practice style="margin-top:12px">Load a practice scenario</button>' : ''}</div>`;
+    if (mp) mp.clearGeo('oroute'); return; }
   const { i, t, e } = x, db = D();
   const teams = db.teams.map(tm => ({ tm, d: HS.km(i, tm) })).sort((a, b) => (b.tm.available - a.tm.available) || a.d - b.d);
   const vols = HS.matchVolunteer({ lat: i.lat, lon: i.lon, needsVehicle: true, needsMedical: ['hypothermia', 'frostbite', 'medical', 'chest'].includes(i.type) }, db.volunteers).slice(0, 2);
@@ -1031,4 +1047,7 @@ route();
 loadWeather(false);
 if (navigator.onLine) Store.flush();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// "Load a practice scenario" anywhere in the staff views: sample households, incidents, shelters and teams around the chosen area
+document.addEventListener('click', e => { if (!e.target.closest('[data-practice]')) return; if (!D().area) D().area = area(); Store.loadDemo(); Object.values(maps).forEach(m => m.fitted = false); toast('Practice scenario loaded around ' + area().name.split(',')[0] + '. Records are marked "Sample".'); });
 }
+

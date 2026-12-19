@@ -217,7 +217,7 @@
       <div class="hero-ctas" style="justify-content:center"><a class="btn-amber ln-btn big" href="#me">Get protected</a><a class="ln-ghost" href="#com">For coordinators</a><a class="ln-ghost" href="#ops">For rescue teams</a></div>
       <form class="final-area" id="setupForm"><input id="setupCity" placeholder="Set your town for live conditions" aria-label="Your town or city" autocomplete="off"><button type="submit">Set area</button><button type="button" class="ghost" id="demoBtn">Load demo neighbourhood</button></form>
       <div class="results" id="setupResults"></div>
-      <p class="small mute" id="setupNote" style="text-align:center">Staff demo code for the community and rescue views: <span class="num">2026</span></p>
+      <p class="small mute" id="setupNote" style="text-align:center">Demo codes: Community <span class="num">2026</span> · Rescue team <span class="num">2027</span></p>
     </div>
     <footer class="ln-foot ln-wrap">
       <div><a class="logo" href="#welcome"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#hx-mark"/></svg><b>Hearth</b></a><p class="small mute">Built for Hackstead Winterfest. Guidance, not diagnosis: in danger, call your emergency number.</p></div>
@@ -494,9 +494,9 @@
 <dialog id="formDlg" aria-labelledby="formTitle"><form id="genForm"><div class="dlg-h"><h3 id="formTitle" style="margin:0"></h3><button type="button" class="ghost sm" data-close aria-label="Close"><i data-lucide="x"></i></button></div><div class="dlg-b" id="formBody"></div></form></dialog>
 
 <dialog id="gateDlg" aria-labelledby="gateTitle"><form id="gateForm"><div class="dlg-h"><h3 id="gateTitle" style="margin:0">Staff access</h3><button type="button" class="ghost sm" data-close aria-label="Close"><i data-lucide="x"></i></button></div><div class="dlg-b grid">
-  <p style="margin:0">Community and rescue views show where vulnerable people live, so they're for authorised staff only.</p>
+  <p style="margin:0" id="gateWhy">Community and rescue views show where vulnerable people live, so they're for authorised staff only.</p>
   <label>Access code <input id="gateCode" inputmode="numeric" autocomplete="off"></label>
-  <p class="small mute" style="margin:0">Demo access code: <b>2026</b>. A real deployment uses individual staff accounts.</p>
+  <p class="small mute" style="margin:0" id="gateHint" hidden></p>
   <p class="small" id="gateErr" style="color:var(--crit);margin:0"></p>
   <button class="hot" type="submit">Continue</button></div></form></dialog>
 

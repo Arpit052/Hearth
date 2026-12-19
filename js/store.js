@@ -32,6 +32,9 @@
   const COLLS = ['incidents', 'households', 'shelters', 'volunteers', 'teams', 'roads', 'news'], FIELDS = ['stock', 'demo'];
   const PEND = 'hearth.pending.v1', CID = uid0();
   function uid0() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  const key = () => { try { return sessionStorage.getItem('hearth.staffCode') || ''; } catch (x) { return ''; } };
+  // residents receive other people's records with personal details removed (_r); their own request keeps what they typed
+  const keepMine = (it, local) => it && it._r && local ? Object.assign({}, local, it) : it;
   const sync = { mode: 'local', rev: 0, snap: null,
     snapshot() { const s = { c: {}, f: {} }; COLLS.forEach(c => { s.c[c] = new Map((db[c] || []).map(it => [it.id, JSON.stringify(it)])); }); FIELDS.forEach(f => s.f[f] = JSON.stringify(db[f])); this.snap = s; },
     diff() {
@@ -49,7 +52,7 @@
       if (this.draining) return; this.draining = true;
       try { let q = read(PEND, []);
         while (q.length) { const p = Object.assign({ client: CID }, q[0]);
-          const hd = { 'Content-Type': 'application/json' }; try { const k = sessionStorage.getItem('hearth.staffCode'); if (k) hd['X-Hearth-Staff'] = k; } catch (x) {}
+          const hd = { 'Content-Type': 'application/json' }; if (key()) hd['X-Hearth-Staff'] = key();
           const r = await fetch('api/patch', { method: 'POST', headers: hd, body: JSON.stringify(p) });
           if (!r.ok) throw new Error(r.status); const res = await r.json(); this.rev = res.rev; q = read(PEND, []); q.shift(); write(PEND, q); if (res.denied && res.denied.length) { this.denied = res.denied; emit('denied'); this.pull().catch(() => {}); } }
         this.setMode('live');
@@ -58,18 +61,20 @@
     },
     applyRemote(p) {
       if (p.reset) COLLS.forEach(c => db[c] = []);
-      COLLS.forEach(c => { (p.upserts && p.upserts[c] || []).forEach(it => { const i = db[c].findIndex(x => x.id === it.id); if (i < 0) db[c].push(it); else if ((it._u || 0) >= (db[c][i]._u || 0)) db[c][i] = it; });
+      COLLS.forEach(c => { (p.upserts && p.upserts[c] || []).forEach(it => { const i = db[c].findIndex(x => x.id === it.id); if (i < 0) db[c].push(it); else if ((it._u || 0) >= (db[c][i]._u || 0)) db[c][i] = keepMine(it, db[c][i]); });
         (p.deletes && p.deletes[c] || []).forEach(id => { db[c] = db[c].filter(x => x.id !== id); }); });
       FIELDS.forEach(f => { if (p.fields && f in p.fields) db[f] = p.fields[f]; });
       this.snapshot(); write(KEY, db); if (chan) chan.postMessage({ t: 'db' }); emit('remote');
     },
-    async pull() { const r = await fetch('api/db', { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); const s = await r.json();
-      COLLS.forEach(c => db[c] = s.db[c] || []); FIELDS.forEach(f => { if (f in s.db) db[f] = s.db[f]; }); this.rev = s.rev; this.snapshot(); write(KEY, db); emit('remote'); },
-    listen() { if (!('EventSource' in window)) return; const es = new EventSource('api/events?id=' + CID);
+    async pull() { const r = await fetch('api/db', { cache: 'no-store', headers: key() ? { 'X-Hearth-Staff': key() } : {} }); if (!r.ok) throw new Error(r.status); const s = await r.json();
+      COLLS.forEach(c => { const old = new Map((db[c] || []).map(x => [x.id, x])); db[c] = (s.db[c] || []).map(it => keepMine(it, old.get(it.id))); }); FIELDS.forEach(f => { if (f in s.db) db[f] = s.db[f]; }); this.rev = s.rev; this.snapshot(); write(KEY, db); emit('remote'); },
+    listen() { if (!('EventSource' in window)) return; if (this.es) this.es.close(); const es = this.es = new EventSource('api/events?id=' + CID + (key() ? '&k=' + encodeURIComponent(key()) : ''));
       es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
         if (m.hello) { if (m.rev !== this.rev && !read(PEND, []).length) this.pull().catch(() => {}); this.setMode('live'); this.drain(); return; }
         if (m.patch) { this.rev = m.rev; this.applyRemote(m.patch); } };
       es.onerror = () => this.setMode('offline'); },
+    // after a code is accepted: fetch the full data this level may see and reconnect the live stream with it
+    async rekey() { if (this.mode === 'local') return; try { await this.pull(); } catch (e) {} this.listen(); },
     setMode(m) { if (this.mode === m) return; this.mode = m; emit('sync'); },
     async start() {
       if (location.protocol === 'file:') return;
@@ -86,6 +91,8 @@
   /* ---------- outbox: store-and-forward when offline ---------- */
   function submitIncident(inc, opts) {
     inc.id = inc.id || uid();
+    // a private key only this device knows, so only the sender can cancel the request later
+    if (!(opts && opts.notMine)) inc.key = inc.key || (crypto.getRandomValues ? Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('') : uid() + uid());
     inc.createdAt = inc.createdAt || Date.now();
     inc.status = 'new';
     inc.history = [{ t: Date.now(), text: 'Reported' }];
@@ -111,7 +118,7 @@
     const at = (dn, de) => ({ lat: area.lat + dn / 110.574, lon: area.lon + de / (111.32 * Math.cos(area.lat * Math.PI / 180)) });
     const now = Date.now(), min = 60000;
     const Z = { ridge: 'North Ridge', river: 'Riverside', old: 'Old Town' };
-    const H = (label, zone, dn, de, o) => Object.assign({ id: uid(), label: 'Sample: ' + label, zone, people: 2, insulation: 'average', type: 'house', indoor: 68, hoursOff: 0, status: 'unchecked', lastCheck: null, elderly: false, infant: false, disability: false, medicalPower: false, alone: false, noHeat: false, powerOut: false, lowFood: false, lowMeds: false }, at(dn, de), o);
+    const H = (label, zone, dn, de, o) => Object.assign({ id: uid(), demo: true, label: 'Sample: ' + label, zone, people: 2, insulation: 'average', type: 'house', indoor: 68, hoursOff: 0, status: 'unchecked', lastCheck: null, elderly: false, infant: false, disability: false, medicalPower: false, alone: false, noHeat: false, powerOut: false, lowFood: false, lowMeds: false }, at(dn, de), o);
     const households = [
       H('12 Ridge Rd', Z.ridge, 2.4, -0.6, { elderly: true, alone: true, people: 1, insulation: 'poor', powerOut: true, hoursOff: 3, status: 'unchecked' }),
       H('18 Ridge Rd', Z.ridge, 2.6, -0.2, { infant: true, people: 4, powerOut: true, hoursOff: 3, status: 'needs', lastCheck: now - 50 * min }),
@@ -131,25 +138,25 @@
       H('5 Elm Row', Z.old, -0.1, 0.9, { people: 4, insulation: 'good', status: 'safe', lastCheck: now - 25 * min })
     ];
     const shelters = [
-      Object.assign({ id: uid(), name: 'Sample: Community Rec Center', capacity: 120, occupancy: 64, open: true, generator: true, pets: true, medical: false, verifiedAt: now - 25 * min }, at(0.3, -0.2)),
-      Object.assign({ id: uid(), name: 'Sample: Riverside High School Gym', capacity: 200, occupancy: 188, open: true, generator: true, pets: false, medical: true, verifiedAt: now - 70 * min }, at(-1.1, 0.4)),
-      Object.assign({ id: uid(), name: 'Sample: North Ridge Church Hall', capacity: 45, occupancy: 0, open: false, generator: false, pets: false, medical: false, verifiedAt: now - 300 * min }, at(2.5, 0.1))
+      Object.assign({ id: uid(), demo: true, name: 'Sample: Community Rec Center', capacity: 120, occupancy: 64, open: true, generator: true, pets: true, medical: false, verifiedAt: now - 25 * min }, at(0.3, -0.2)),
+      Object.assign({ id: uid(), demo: true, name: 'Sample: Riverside High School Gym', capacity: 200, occupancy: 188, open: true, generator: true, pets: false, medical: true, verifiedAt: now - 70 * min }, at(-1.1, 0.4)),
+      Object.assign({ id: uid(), demo: true, name: 'Sample: North Ridge Church Hall', capacity: 45, occupancy: 0, open: false, generator: false, pets: false, medical: false, verifiedAt: now - 300 * min }, at(2.5, 0.1))
     ];
     const volunteers = [
-      Object.assign({ id: uid(), name: 'Sample volunteer A', skills: ['4x4 vehicle', 'first aid'], available: true }, at(0.1, 0.3)),
-      Object.assign({ id: uid(), name: 'Sample volunteer B', skills: ['nurse'], available: true }, at(-1.4, 1.0)),
-      Object.assign({ id: uid(), name: 'Sample volunteer C', skills: ['4x4 vehicle', 'snow clearing'], available: true }, at(2.0, -0.8)),
-      Object.assign({ id: uid(), name: 'Sample volunteer D', skills: ['translation'], available: false }, at(0.6, 0.2))
+      Object.assign({ id: uid(), demo: true, name: 'Sample volunteer A', skills: ['4x4 vehicle', 'first aid'], available: true }, at(0.1, 0.3)),
+      Object.assign({ id: uid(), demo: true, name: 'Sample volunteer B', skills: ['nurse'], available: true }, at(-1.4, 1.0)),
+      Object.assign({ id: uid(), demo: true, name: 'Sample volunteer C', skills: ['4x4 vehicle', 'snow clearing'], available: true }, at(2.0, -0.8)),
+      Object.assign({ id: uid(), demo: true, name: 'Sample volunteer D', skills: ['translation'], available: false }, at(0.6, 0.2))
     ];
     const teams = [
-      Object.assign({ id: uid(), name: 'Rescue 1 (fire & rescue)', kind: 'rescue', available: true }, at(0, 0)),
-      Object.assign({ id: uid(), name: 'Medic 2 (ambulance)', kind: 'medical', available: false }, at(-0.8, 0.2)),
-      Object.assign({ id: uid(), name: 'Plow crew A', kind: 'plow', available: false }, at(1.2, -0.3))
+      Object.assign({ id: uid(), demo: true, name: 'Rescue 1 (fire & rescue)', kind: 'rescue', available: true }, at(0, 0)),
+      Object.assign({ id: uid(), demo: true, name: 'Medic 2 (ambulance)', kind: 'medical', available: false }, at(-0.8, 0.2)),
+      Object.assign({ id: uid(), demo: true, name: 'Plow crew A', kind: 'plow', available: false }, at(1.2, -0.3))
     ];
     const roads = [
-      Object.assign({ id: uid(), label: 'Sample: Ridge Rd at the bridge, drifts 4 ft', zone: Z.ridge, status: 'blocked', verified: true, reportedAt: now - 95 * min }, at(1.6, -0.3)),
-      Object.assign({ id: uid(), label: 'Sample: Summit Ln, tree down (unconfirmed)', zone: Z.ridge, status: 'blocked', verified: false, reportedAt: now - 15 * min }, at(2.8, 0.0)),
-      Object.assign({ id: uid(), label: 'Sample: River St, icy and one lane only', zone: Z.river, status: 'caution', verified: true, reportedAt: now - 60 * min }, at(-1.5, 1.1))
+      Object.assign({ id: uid(), demo: true, label: 'Sample: Ridge Rd at the bridge, drifts 4 ft', zone: Z.ridge, status: 'blocked', verified: true, reportedAt: now - 95 * min }, at(1.6, -0.3)),
+      Object.assign({ id: uid(), demo: true, label: 'Sample: Summit Ln, tree down (unconfirmed)', zone: Z.ridge, status: 'blocked', verified: false, reportedAt: now - 15 * min }, at(2.8, 0.0)),
+      Object.assign({ id: uid(), demo: true, label: 'Sample: River St, icy and one lane only', zone: Z.river, status: 'caution', verified: true, reportedAt: now - 60 * min }, at(-1.5, 1.1))
     ];
     const I = (type, mAgo, dn, de, o) => Object.assign({ id: uid(), type, people: 1, createdAt: now - mAgo * min, status: 'new', source: 'sos', demo: true, history: [{ t: now - mAgo * min, text: 'Reported' }] }, at(dn, de), o);
     const incidents = [
@@ -164,8 +171,8 @@
     incidents[6].assignee = { kind: 'team', id: teams[1].id, name: teams[1].name };
     incidents[6].history.push({ t: now - 5 * min, text: 'Assigned to ' + teams[1].name });
     const news = [
-      { id: uid(), level: 'warning', text: 'Sample: Warming centre open 24/7 at the Community Rec Center. Pets welcome.', createdAt: now - 60 * min },
-      { id: uid(), level: 'info', text: 'Sample: Volunteers with 4x4 vehicles, check in at the Rec Center at 8 AM.', createdAt: now - 180 * min }
+      { id: uid(), demo: true, level: 'warning', text: 'Sample: Warming centre open 24/7 at the Community Rec Center. Pets welcome.', createdAt: now - 60 * min },
+      { id: uid(), demo: true, level: 'info', text: 'Sample: Volunteers with 4x4 vehicles, check in at the Rec Center at 8 AM.', createdAt: now - 180 * min }
     ];
     return { households, shelters, volunteers, teams, roads, incidents, news, stock: { blankets: 140, food: 60, water: 90, meds: 4, heaters: 6 } };
   }

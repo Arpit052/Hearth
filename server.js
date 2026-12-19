@@ -16,10 +16,17 @@ const COLLS = ['incidents', 'households', 'shelters', 'volunteers', 'teams', 'ro
 const FIELDS = ['stock', 'demo'];
 const MAX_BODY = 1_000_000;
 const MAX_ITEM = 20_000, MAX_PER_COLL = 5000;
-const STAFF_CODE = process.env.STAFF_CODE || '2026';
-// Anyone may raise an SOS, report a road or register a household.
-// Teams, volunteers, shelters, news, supplies, deletions and resets need the staff code.
-const PUBLIC_COLLS = new Set(['incidents', 'households', 'roads']);
+// Three levels of access. Residents need no code. Coordinators and rescue teams each have their own code,
+// set in the hosting dashboard (COMMUNITY_CODE, RESCUE_CODE). The codes never appear in the app's files.
+const COM_CODE = process.env.COMMUNITY_CODE || process.env.STAFF_CODE || '2026';
+const OPS_CODE = process.env.RESCUE_CODE || '2027';
+// the demo codes are only shown on the sign-in screen while the defaults are in use
+const DEMO_CODES = !process.env.COMMUNITY_CODE && !process.env.STAFF_CODE && !process.env.RESCUE_CODE;
+const roleOf = k => k && k === OPS_CODE ? 'ops' : k && k === COM_CODE ? 'com' : 'public';
+// Residents may raise an SOS (or cancel their own) and report a road. Everything else needs a code.
+const PUBLIC_COLLS = new Set(['incidents', 'roads']);
+// Rescue teams and their dispatch status belong to the rescue side only.
+const OPS_COLLS = new Set(['teams']);
 
 /* ---------------- storage ---------------- */
 const emptyDb = () => ({ incidents: [], households: [], shelters: [], volunteers: [], teams: [], roads: [], news: [], stock: { blankets: 0, food: 0, water: 0, meds: 0, heaters: 0 }, demo: false, _f: {} });
@@ -56,48 +63,71 @@ async function save() {
 /* ---------------- merging ---------------- */
 // Items carry _u (last-updated time). The newer copy wins, so two devices editing
 // different incidents never overwrite each other.
-function applyPatch(p, staff) {
+function applyPatch(p, role) {
   const db = state.db, out = { upserts: {}, deletes: {}, fields: {} }, denied = [];
+  const staff = role !== 'public', demo = p.demoLoad === true;
+  // "Load demo neighbourhood" is open to everyone (judges, first-time visitors) but may only write sample records.
+  const may = (c, it) => role === 'ops' || (role === 'com' && !OPS_COLLS.has(c)) || (demo && it && it.demo === true) || (!staff && PUBLIC_COLLS.has(c));
   for (const c of COLLS) {
     const ups = (p.upserts && Array.isArray(p.upserts[c])) ? p.upserts[c] : [];
     for (const it of ups) {
       if (!it || typeof it !== 'object' || Array.isArray(it) || typeof it.id !== 'string' || it.id.length > 64) continue;
-      if (!staff && !PUBLIC_COLLS.has(c)) { denied.push(c); continue; }
+      if (!may(c, it)) { denied.push(c); continue; }
+      const pub = !staff && !(demo && it.demo === true);
       if (JSON.stringify(it).length > MAX_ITEM) { denied.push(c + ':too-large'); continue; }
       const i = db[c].findIndex(x => x.id === it.id);
       if (i < 0) {
         if (db[c].length >= MAX_PER_COLL) { denied.push(c + ':full'); continue; }
-        if (c === 'incidents') it.receivedAt = Date.now(); // server clock, not the sender's
+        if (c === 'incidents') { it.receivedAt = Date.now(); if (pub) { it.status = 'new'; delete it.assignee; } } // server clock, not the sender's
+        if (c === 'roads' && pub) it.verified = false; // only a team or coordinator can verify a road
         db[c].push(it);
       }
-      else if (!staff && c === 'incidents' && db[c][i].status !== it.status && !['new', 'cancelled'].includes(it.status)) { denied.push('incident-status'); continue; }
+      else if (pub && c === 'roads') { denied.push('roads:edit'); continue; }
+      else if (pub && c === 'incidents' && (db[c][i].status !== it.status ? !['new', 'cancelled'].includes(it.status) : JSON.stringify(db[c][i].assignee || null) !== JSON.stringify(it.assignee || null))) { denied.push('incident-status'); continue; }
+      else if (pub && c === 'incidents') { const cur = db[c][i]; if (cur.status === it.status) continue; if (!cur.key || it.key !== cur.key) { denied.push('incident-owner'); continue; } const last = Array.isArray(it.history) && it.history[it.history.length - 1]; db[c][i] = Object.assign({}, cur, { status: it.status, history: (cur.history || []).concat(last && last.text ? [{ t: Date.now(), text: String(last.text).slice(0, 200) }] : []), _u: it._u || Date.now() }); out.upserts[c] = (out.upserts[c] || []).concat([db[c][i]]); continue; } // only the device that raised the request (it holds the request's private key) can cancel it; nothing else changes
       else if ((it._u || 0) >= (db[c][i]._u || 0)) db[c][i] = it;
       else continue;
       (out.upserts[c] = out.upserts[c] || []).push(it);
     }
     const dels = (p.deletes && Array.isArray(p.deletes[c])) ? p.deletes[c] : [];
-    if (dels.length && !staff) { denied.push(c + ':delete'); continue; }
+    const canDel = role === 'ops' || (role === 'com' && !OPS_COLLS.has(c));
+    if (dels.length && !canDel && !demo) { denied.push(c + ':delete'); continue; }
     for (const id of dels) {
       const i = db[c].findIndex(x => x.id === id);
+      if (i >= 0 && !canDel && db[c][i].demo !== true) { denied.push(c + ':delete'); continue; }
       if (i >= 0) { db[c].splice(i, 1); (out.deletes[c] = out.deletes[c] || []).push(id); }
     }
   }
   for (const f of FIELDS) {
     if (!p.fields || !(f in p.fields)) continue;
-    if (!staff) { denied.push(f); continue; }
+    if (!staff && !demo) { denied.push(f); continue; }
     const t = (p.fieldTimes && p.fieldTimes[f]) || Date.now();
     if (t >= (db._f[f] || 0)) { db[f] = p.fields[f]; db._f[f] = t; out.fields[f] = p.fields[f]; }
   }
-  if (p.reset && staff) { const keep = state.db._f; state.db = emptyDb(); state.db._f = keep; out.reset = true; }
+  if (p.reset && role === 'ops') { const keep = state.db._f; state.db = emptyDb(); state.db._f = keep; out.reset = true; }
   state.rev++;
   return { out, denied: [...new Set(denied)] };
 }
 
+/* ---------------- what each level may read ----------------
+   Residents get what they need to stay safe (shelters, roads, updates, teams, the status of their own request)
+   and nothing personal about anyone else: no household list, no phone numbers, no volunteer details,
+   no other person's location or notes. */
+const PUB_INC = ['id', 'type', 'status', 'createdAt', 'receivedAt', '_u', 'history', 'demo', 'source'];
+function redactItem(c, it) {
+  if (c === 'households') return { id: it.id, zone: it.zone, _u: it._u, _r: 1 };
+  if (c === 'volunteers') return { id: it.id, available: it.available, _u: it._u, _r: 1 };
+  if (c === 'incidents') { const o = { _r: 1 }; PUB_INC.forEach(k => { if (k in it) o[k] = it[k]; }); if (it.assignee) o.assignee = { kind: it.assignee.kind, name: it.assignee.name }; return o; }
+  return it;
+}
+function redactDb(db) { const o = Object.assign({}, db); ['households', 'volunteers', 'incidents'].forEach(c => o[c] = (db[c] || []).map(it => redactItem(c, it))); return o; }
+function redactPatch(p) { const o = Object.assign({}, p, { upserts: {} }); for (const c in p.upserts || {}) o.upserts[c] = p.upserts[c].map(it => redactItem(c, it)); return o; }
+
 /* ---------------- live updates ---------------- */
 const clients = new Set();
 function broadcast(msg, except) {
-  const line = `data: ${JSON.stringify(msg)}\n\n`;
-  for (const c of clients) if (c.id !== except) c.res.write(line);
+  const full = `data: ${JSON.stringify(msg)}\n\n`, pub = `data: ${JSON.stringify(Object.assign({}, msg, { patch: redactPatch(msg.patch) }))}\n\n`;
+  for (const c of clients) if (c.id !== except) c.res.write(c.role === 'public' ? pub : full);
 }
 setInterval(() => { for (const c of clients) c.res.write(': ping\n\n'); }, 25000);
 
@@ -122,21 +152,25 @@ function serveStatic(req, res) {
 /* ---------------- http ---------------- */
 const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Permissions-Policy': 'geolocation=(self)' };
 const json = (res, code, obj) => { res.writeHead(code, Object.assign({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, SEC)); res.end(JSON.stringify(obj)); };
-const hits = new Map(); // tiny per-IP limiter for writes
-function limited(req) {
+const hits = new Map(), authHits = new Map(); // tiny per-IP limiters for writes and code attempts
+function limited(req, max = 240, map = hits) {
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), now = Date.now();
-  const h = hits.get(ip) || { n: 0, t: now }; if (now - h.t > 60000) { h.n = 0; h.t = now; } h.n++; hits.set(ip, h);
-  return h.n > 240;
+  const h = map.get(ip) || { n: 0, t: now }; if (now - h.t > 60000) { h.n = 0; h.t = now; } h.n++; map.set(ip, h);
+  return h.n > max;
 }
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
-  if (url.pathname === '/api/health') return json(res, 200, { ok: true, rev: state.rev, clients: clients.size, storage: pg ? 'postgres' : 'file', uptime: Math.round(process.uptime()),
+  if (url.pathname === '/api/health') return json(res, 200, { ok: true, rev: state.rev, clients: clients.size, storage: pg ? 'postgres' : 'file', uptime: Math.round(process.uptime()), demoCodes: DEMO_CODES ? { community: COM_CODE, rescue: OPS_CODE } : null,
     counts: Object.fromEntries(COLLS.map(c => [c, state.db[c].length])) });
-  if (url.pathname === '/api/db' && req.method === 'GET') return json(res, 200, state);
+  if (url.pathname === '/api/auth' && req.method === 'POST') {
+    if (limited(req, 20, authHits)) return json(res, 429, { error: 'Too many tries. Wait a minute.' });
+    return json(res, 200, { role: roleOf(req.headers['x-hearth-staff']) });
+  }
+  if (url.pathname === '/api/db' && req.method === 'GET') { const r = roleOf(req.headers['x-hearth-staff']); return json(res, 200, r === 'public' ? { rev: state.rev, db: redactDb(state.db) } : state); }
   if (url.pathname === '/api/events' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-    const c = { id: url.searchParams.get('id') || '', res };
+    const c = { id: url.searchParams.get('id') || '', role: roleOf(url.searchParams.get('k')), res };
     clients.add(c); res.write(`data: ${JSON.stringify({ hello: true, rev: state.rev })}\n\n`);
     req.on('close', () => clients.delete(c));
     return;
@@ -149,8 +183,7 @@ const server = http.createServer((req, res) => {
       if (big) return;
       let p; try { p = JSON.parse(body); } catch (e) { return json(res, 400, { error: 'Bad JSON' }); }
       // "Load demo neighbourhood" is an explicit, labelled action, so it may write sample records everywhere.
-      const staff = req.headers['x-hearth-staff'] === STAFF_CODE || p.demoLoad === true;
-      const { out, denied } = applyPatch(p, staff); save();
+      const { out, denied } = applyPatch(p, roleOf(req.headers['x-hearth-staff'])); save();
       broadcast({ rev: state.rev, patch: out }, p.client);
       json(res, 200, { rev: state.rev, denied });
     });

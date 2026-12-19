@@ -6,9 +6,18 @@ Hearth is a winter emergency platform that connects **individuals, communities a
 
 Built for **Hackstead: Winterfest** (theme: Winter Emergency Services).
 
-**Live app:** https://YOUR-USERNAME.github.io/hearth/
+**Live app:** https://hearth-66oe.onrender.com
 **Demo video:** ADD-LINK
-**Staff demo code** (for the Community and Rescue team views): `2026`
+
+### Try it in one minute
+1. Open the live app (pick your own town at the top if you like).
+2. **Individual** needs no sign-in: see your risk, run "Am I safe?", press SOS.
+3. **Community** code: `2026` (households, welfare checks, shelters, volunteers, announcements).
+4. **Rescue team** code: `2027` (incident queue, map, roads, resource planning, updates to residents).
+5. In an empty Community or Rescue view, press **Load a practice scenario** for a sample neighbourhood around your town.
+6. Open the three views in different windows or devices: an SOS appears in the rescue queue at once, and the resident sees the team on the way.
+
+The free server may take up to a minute to wake on the first visit.
 
 ## Three connected interfaces, one shared system
 
@@ -35,6 +44,16 @@ An SOS sent by a resident appears instantly in the command centre. When a coordi
 - **Fair allocation:** need-weighted proportional split with largest-remainder rounding.
 - **Volunteer matching:** distance + snow-capable vehicle + medical skills.
 - **Assistant:** keyword patterns mapped to approved guides. Life threats are always ranked first, and it never generates medical advice.
+
+## Access levels and privacy
+
+| Who | Sign-in | Can do | Can see |
+|---|---|---|---|
+| Resident | none | raise an SOS, cancel their own request, report a road (stays unverified) | shelters, roads, updates, teams, the status of their own request |
+| Community coordinator | community code | households, welfare checks, shelters, stock, volunteers, announcements | everything in their community |
+| Rescue team | rescue code | everything above, plus teams, dispatch and resets | everything |
+
+The server checks every change against these levels; the codes are not in the app's files. Residents never receive other people's addresses, phone numbers, notes or locations. Only the device that sent a request can cancel it (it holds a private key for that request). Set your own codes with the `COMMUNITY_CODE` and `RESCUE_CODE` environment variables; the demo codes are only shown on the sign-in screen while the defaults are in use. A real deployment would give each staff member their own account.
 
 ## Trust and safety decisions
 
