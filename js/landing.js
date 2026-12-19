@@ -16,7 +16,8 @@ function clock() {
   const d = new Date();
   $('hxDay').textContent = d.toLocaleDateString(undefined, { weekday: 'long' });
   $('hxDate').textContent = d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-  $('hxClock').textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+  const t = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+  $('hxClock').textContent = /GMT|UTC/.test(t) ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) + ' local time' : t;
 }
 function renderLive() {
   if (!H.WX.hours) return;
