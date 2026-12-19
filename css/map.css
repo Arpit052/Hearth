@@ -359,3 +359,4 @@ body[data-view=ops] .foot,body[data-view=me-help] .foot{display:none}
 .on3-prev .news.warning{border-left-color:#E8A23A!important}.on3-prev .news.critical{border-left-color:#E5484D!important}
 .on3-prev .news svg{color:#C8463D;flex:none;width:18px;height:18px;margin-top:2px}
 .on3-prev .news b{color:#141B22;font-size:14.5px}.on3-prev .on3-pt{color:#3A434D;font-size:13.5px;line-height:1.45}.on3-prev .tiny{color:#8A9098!important;margin-top:6px}
+.stepper:is(ol,ul){align-items:start}
