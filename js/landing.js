@@ -59,20 +59,40 @@ function renderLive() {
   $('hxTemp').textContent = H.T(now.temp); $('hxCond').textContent = cond; $('hxSrc').textContent = H.WX.live ? 'Now · live' : 'Now · sample'; $('hxTempIc').innerHTML = ico(k);
   $('hxPlaceT').textContent = a.name; $('hxLive').textContent = H.WX.live ? 'Live' : 'Sample'; $('hxLive').classList.toggle('on', !!H.WX.live);
   $('hxLocName').textContent = `${a.name.split(',')[0]} · ${H.T(now.temp)}${H.WX.live ? '' : ' (sample)'}`;
-  $('hxNowIc').innerHTML = ico(k); $('hxNowT').textContent = deg(now.temp); $('hxNowC').textContent = cond;
-  const d0 = H.WX.days && H.WX.days[0];
-  $('hxFeels').textContent = `Feels like ${H.T(wc)} · Wind ${H.W(now.wind)}`; $('hxHL').textContent = d0 ? `H ${deg(d0.max)}  ·  L ${deg(d0.min)}` : '';
-  const rk = $('hxRisk'); rk.style.setProperty('--c', C); rk.querySelector('span').textContent = fb ? `Frostbite ${fb} min` : r.name + ' risk';
-  $('hxWarn').innerHTML = warnings().map(w => `<li class="w-${w.lvl}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18v.01"/></svg><span><b>${H.esc(w.text)}</b><small>${H.esc(w.sub)}</small></span></li>`).join('');
-  $('hxHrs').innerHTML = hrs.slice(0, 24).map((h, i) => `<div class="hx-hr${i ? '' : ' now'}">${i ? new Date(h.t).toLocaleTimeString(undefined, { hour: 'numeric' }).replace(/\s?([AP])M/i, (m, x) => x.toLowerCase() === 'a' ? 'a' : 'p') : 'Now'}${ico(kindOf(h.code, isNight(h.t)))}<b>${deg(h.temp)}</b><small>${h.pop != null && h.pop >= 10 ? h.pop + '%' : '&nbsp;'}</small></div>`).join('');
+  // ---- aurora card ----
+  const d0 = H.WX.days && H.WX.days[0], wxk = H.WX.live ? kindOf(now.code, isNight(Date.now())) : 'snow';
+  const card = document.querySelector('.hx-wx.au'); card.dataset.k = wxk;
+  $('hxNowT').textContent = deg(now.temp); $('hxNowC').textContent = cond;
+  $('hxHL').textContent = d0 ? `H ${deg(d0.max)} · L ${deg(d0.min)}` : '';
+  $('auFeels').textContent = deg(wc); const ws = H.W(now.wind).split(' '); $('auWind').textContent = ws[0]; $('auWindU').textContent = (ws[1] || '') + ' wind';
+  $('auPop').textContent = now.pop != null ? now.pop + '%' : (now.snow > 0 ? '90%' : '—');
+  const rk = $('hxRisk'); rk.style.setProperty('--c', C); rk.querySelector('b').textContent = fb ? fb + ' min' : r.name; rk.lastChild.textContent = fb ? 'Frostbite' : 'Cold risk';
+  const W = warnings();
+  $('hxWarn').innerHTML = W.slice(0, 1).map(w => `<li class="w-${w.lvl}"><i></i><b>${H.esc(w.text)}</b><small>${H.esc(w.sub.replace(/^From around /, ''))}</small></li>`).join('') + (W.length > 1 ? `<li class="more">+${W.length - 1} more: ${W.slice(1).map(w => H.esc(w.text)).join(', ')}</li>` : '');
+  $('hxHrs').innerHTML = hrs.slice(0, 24).map((h, i) => { const p = h.pop != null ? h.pop : (h.snow > 0 ? 85 : 10);
+    return `<div class="au-hr${i ? '' : ' now'}"><span>${i ? new Date(h.t).toLocaleTimeString(undefined, { hour: 'numeric' }).replace(/\s?([AP])M/i, (m, x) => x.toLowerCase()) : 'Now'}</span>${ico(kindOf(h.code, isNight(h.t)))}<div class="cap" title="${p}% chance"><i style="height:${Math.max(6, p)}%"></i><em>${p >= 10 ? p + '%' : ''}</em></div><b>${deg(h.temp)}</b></div>`; }).join('');
   const days = H.WX.days || [];
-  if (days.length) {
-    const lo = Math.min(...days.map(d => d.min)), hi = Math.max(...days.map(d => d.max)), span = Math.max(1, hi - lo);
-    $('hxDays').innerHTML = days.map((d, i) => `<li><span class="dn">${i ? new Date(d.t).toLocaleDateString(undefined, { weekday: 'short' }) : 'Today'}</span>${ico(kindOf(d.code, false))}<span class="dc">${WMO[d.code] || ''}</span><span class="dp">${d.pop >= 10 ? d.pop + '%' : ''}</span><span class="dt">${deg(d.min)}</span><span class="bar"><i style="left:${(d.min - lo) / span * 100}%;right:${100 - (d.max - lo) / span * 100}%"></i></span><span class="dt hi">${deg(d.max)}</span></li>`).join('');
-  }
+  if (days.length) { const lo = Math.min(...days.map(d => d.min)), hi = Math.max(...days.map(d => d.max)), span = Math.max(1, hi - lo);
+    $('hxDays').innerHTML = days.map((d, i) => `<div class="au-day"><span>${i ? new Date(d.t).toLocaleDateString(undefined, { weekday: 'short' }) : 'Today'}</span>${ico(kindOf(d.code, false))}<div class="rng"><i style="left:${(d.min - lo) / span * 100}%;right:${100 - (d.max - lo) / span * 100}%"></i></div><b>${deg(d.max)}</b><small>${deg(d.min)}</small></div>`).join(''); }
+  skyFx(wxk);
   paintUnit();
   const sw = { live: H.WX.live, code: now.code == null ? (now.snow > 0 ? 73 : 3) : now.code, cloud: now.cloud == null ? 90 : now.cloud, wind: now.wind * 1.609, tempC: (now.temp - 32) * 5 / 9 };
   if (window.HearthScene) window.HearthScene.setWeather(sw); else window.addEventListener('load', () => window.HearthScene && renderLive(), { once: true });
+}
+// the little living sky at the top of the card
+let skyK = '';
+function skyFx(k) {
+  if (k === skyK) return; skyK = k; const fx = $('auFx'); if (!fx) return;
+  const R = Math.random, n = (c, f) => Array.from({ length: c }, f).join('');
+  const cloud = (x, y, s, o) => `<span class="cl" style="left:${x}%;top:${y}%;--s:${s};opacity:${o}"></span>`;
+  let h = '';
+  if (k === 'rain' || k === 'sleet' || k === 'thunder') h = cloud(50, 40, 1, .95) + cloud(76, 58, .6, .7) + n(k === 'thunder' ? 40 : 30, () => `<i class="dr" style="left:${R() * 115}%;animation-duration:${.5 + R() * .4}s;animation-delay:${-R()}s;opacity:${.35 + R() * .6}"></i>`) + (k === 'thunder' ? '<span class="bolt"></span>' : '');
+  else if (k === 'snow') h = cloud(52, 40, 1, .9) + cloud(78, 60, .6, .65) + n(34, () => { const s = 2 + R() * 3.5; return `<i class="fl" style="left:${R() * 105}%;width:${s}px;height:${s}px;animation-duration:${3 + R() * 3}s;animation-delay:${-R() * 6}s;opacity:${.5 + R() * .5}"></i>`; });
+  else if (k === 'sun' || k === 'partly') h = '<span class="sun"><span class="rays"></span></span>' + (k === 'partly' ? cloud(52, 50, .9, .92) : '');
+  else if (k === 'moon' || k === 'pnight') h = '<span class="moon"></span>' + n(26, () => `<i class="st" style="left:${R() * 100}%;top:${R() * 70}%;animation-delay:${-R() * 3}s"></i>`) + (k === 'pnight' ? cloud(50, 52, .8, .8) : '');
+  else if (k === 'fog') h = n(4, (_, i) => `<span class="fg" style="top:${28 + i * 16}%;animation-duration:${9 + i * 3}s;animation-delay:${-i * 2}s"></span>`);
+  else h = cloud(46, 38, 1.05, .95) + cloud(74, 58, .7, .7) + cloud(30, 66, .5, .5);
+  fx.innerHTML = h;
 }
 function bindForecastTabs() {
   document.querySelectorAll('.hx-tabs [data-fc]').forEach(b => b.onclick = () => { fcTab = b.dataset.fc;

@@ -83,18 +83,20 @@
         <div class="hx-trust"><div><b>3</b>connected apps</div><div><b>&lt;10 s</b>SOS to rescue queue</div><div><b>Offline</b>SOS still queues</div></div>
       </section>
       <div class="hx-temp" aria-live="polite"><span class="hx-temp-ic" id="hxTempIc" aria-hidden="true"></span><b id="hxTemp">–</b><span><span id="hxCond">Temperature</span><small id="hxSrc">Currently</small></span></div>
-      <aside class="hx-wx hx-smoke" aria-label="Conditions and forecast for your area">
-        <header class="wx-hd"><button type="button" class="hx-place" id="hxPlace" aria-label="Change your location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="hxPlaceT">Your area</span></button><span class="wx-live" id="hxLive">sample</span></header>
-        <div class="wx-main">
-          <b class="wx-t" id="hxNowT">–</b>
-          <div class="wx-side"><span class="wx-ic" id="hxNowIc" aria-hidden="true"></span><span class="wx-c" id="hxNowC">–</span><span class="wx-hl" id="hxHL"></span></div>
+      <aside class="hx-wx au" aria-label="Conditions and forecast for your area"><div class="au-in">
+        <div class="au-sky" id="auSky" aria-hidden="true"><div class="au-fx" id="auFx"></div>
+          <header class="wx-hd"><button type="button" class="hx-place" id="hxPlace" aria-label="Change your location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="hxPlaceT">Your area</span></button><span class="wx-live" id="hxLive">sample</span></header>
+          <b class="au-t" id="hxNowT">–</b>
         </div>
-        <p class="wx-feels"><span id="hxFeels">–</span><span class="hx-risk" id="hxRisk"><i></i><span>–</span></span></p>
-        <ul class="hx-warn" id="hxWarn" aria-live="polite"></ul>
-        <div class="hx-tabs" role="tablist" aria-label="Forecast"><button type="button" role="tab" data-fc="h" aria-selected="true">Hourly</button><button type="button" role="tab" data-fc="d" aria-selected="false">7-day</button><span class="tab-ink" aria-hidden="true"></span></div>
-        <div class="hx-hrs" id="hxHrs" role="tabpanel"></div>
-        <ol class="hx-days" id="hxDays" role="tabpanel" hidden></ol>
-      </aside>
+        <div class="au-body">
+          <div class="au-cond"><b id="hxNowC">–</b><span id="hxHL"></span></div>
+          <div class="au-chips"><span><b id="auFeels">–</b>Feels</span><span><b id="auWind">–</b><i id="auWindU">wind</i></span><span><b id="auPop">–</b>Rain</span><span class="au-risk" id="hxRisk"><b>–</b>Cold risk</span></div>
+          <ul class="hx-warn au-warn" id="hxWarn" aria-live="polite"></ul>
+          <div class="hx-tabs au-tabs" role="tablist" aria-label="Forecast"><button type="button" role="tab" data-fc="h" aria-selected="true">Hourly</button><button type="button" role="tab" data-fc="d" aria-selected="false">7-day</button><span class="tab-ink" aria-hidden="true"></span></div>
+          <div class="au-hrs" id="hxHrs" role="tabpanel"></div>
+          <div class="au-days" id="hxDays" role="tabpanel" hidden></div>
+        </div>
+      </div></aside>
     </div>
     <div class="hx-foot"><p class="hx-cap" data-adapt>Scene follows your local time and live weather · photos from Pexels</p><button type="button" class="hx-scroll" data-adapt data-go="problem" aria-label="Scroll to the problem"><span></span></button></div>
   </header>
