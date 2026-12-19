@@ -47,15 +47,15 @@ function sampleDays() {
 }
 async function loadWeather(force) {
   const a = area(), key = a.lat.toFixed(2) + ',' + a.lon.toFixed(2);
-  const cache = ls.get('hearth.wx.v5', null);
+  const cache = ls.get('hearth.wx.v6', null);
   if (cache && cache.key === key && !force && Date.now() - cache.fetchedAt < 30 * 60000) Object.assign(WX, cache, { live: true });
   else {
     try {
-      const u = `https://api.open-meteo.com/v1/forecast?latitude=${a.lat}&longitude=${a.lon}&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,snowfall,cloud_cover,weather_code,precipitation_probability,relative_humidity_2m,precipitation,visibility,dew_point_2m,pressure_msl,uv_index,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum,wind_gusts_10m_max,sunrise,sunset,precipitation_sum&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timeformat=unixtime&forecast_hours=72`;
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${a.lat}&longitude=${a.lon}&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,snowfall,cloud_cover,weather_code,precipitation_probability,relative_humidity_2m,precipitation,snow_depth,visibility,dew_point_2m,pressure_msl,uv_index,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum,wind_gusts_10m_max,sunrise,sunset,precipitation_sum&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timeformat=unixtime&forecast_hours=72`;
       const r = await fetch(u); if (!r.ok) throw new Error('wx ' + r.status);
       const j = await r.json(), H = j.hourly;
-      WX.hours = H.time.map((t, i) => ({ t: t * 1000, temp: H.temperature_2m[i], wind: H.wind_speed_10m[i] || 0, gust: H.wind_gusts_10m[i] || 0, snow: H.snowfall[i] || 0, cloud: H.cloud_cover ? H.cloud_cover[i] : null, code: H.weather_code ? H.weather_code[i] : null, pop: H.precipitation_probability ? H.precipitation_probability[i] : null, hum: H.relative_humidity_2m ? H.relative_humidity_2m[i] : null, prec: H.precipitation ? H.precipitation[i] : null, vis: H.visibility ? H.visibility[i] : null, dew: H.dew_point_2m ? H.dew_point_2m[i] : null, pres: H.pressure_msl ? H.pressure_msl[i] : null, uv: H.uv_index ? H.uv_index[i] : null, dir: H.wind_direction_10m ? H.wind_direction_10m[i] : null })).filter(x => x.temp != null);
-      WX.tz = j.timezone || null;
+      WX.hours = H.time.map((t, i) => ({ t: t * 1000, temp: H.temperature_2m[i], wind: H.wind_speed_10m[i] || 0, gust: H.wind_gusts_10m[i] || 0, snow: H.snowfall[i] || 0, cloud: H.cloud_cover ? H.cloud_cover[i] : null, code: H.weather_code ? H.weather_code[i] : null, pop: H.precipitation_probability ? H.precipitation_probability[i] : null, hum: H.relative_humidity_2m ? H.relative_humidity_2m[i] : null, prec: H.precipitation ? H.precipitation[i] : null, sdep: H.snow_depth ? H.snow_depth[i] : null, vis: H.visibility ? H.visibility[i] : null, dew: H.dew_point_2m ? H.dew_point_2m[i] : null, pres: H.pressure_msl ? H.pressure_msl[i] : null, uv: H.uv_index ? H.uv_index[i] : null, dir: H.wind_direction_10m ? H.wind_direction_10m[i] : null })).filter(x => x.temp != null);
+      WX.tz = j.timezone || null; WX.elev = j.elevation != null ? j.elevation : null;
       const Dd = j.daily; WX.days = Dd ? Dd.time.map((t, i) => ({ t: t * 1000, code: Dd.weather_code[i], max: Dd.temperature_2m_max[i], min: Dd.temperature_2m_min[i], pop: Dd.precipitation_probability_max ? Dd.precipitation_probability_max[i] : null, snow: Dd.snowfall_sum ? Dd.snowfall_sum[i] : 0, gust: Dd.wind_gusts_10m_max ? Dd.wind_gusts_10m_max[i] : 0, rise: Dd.sunrise ? Dd.sunrise[i] * 1000 : null, set: Dd.sunset ? Dd.sunset[i] * 1000 : null, rain: Dd.precipitation_sum ? Dd.precipitation_sum[i] : null })) : null;
       WX.live = true; WX.fetchedAt = Date.now(); WX.alerts = []; WX.alertsSource = null;
       if (a.cc === 'US') {
@@ -64,7 +64,7 @@ async function loadWeather(force) {
           if (ar.ok) { const aj = await ar.json(); WX.alerts = (aj.features || []).map(f => ({ event: f.properties.event, severity: f.properties.severity, headline: f.properties.headline, ends: f.properties.ends || f.properties.expires })); WX.alertsSource = 'NWS'; }
         } catch (e) { /* alerts optional */ }
       }
-      ls.set('hearth.wx.v5', { key, tz: WX.tz, hours: WX.hours, days: WX.days, fetchedAt: WX.fetchedAt, alerts: WX.alerts, alertsSource: WX.alertsSource });
+      ls.set('hearth.wx.v6', { key, tz: WX.tz, elev: WX.elev, hours: WX.hours, days: WX.days, fetchedAt: WX.fetchedAt, alerts: WX.alerts, alertsSource: WX.alertsSource });
     } catch (e) {
       if (cache && cache.key === key) Object.assign(WX, cache, { live: true, stale: true });
       else { WX.hours = sampleWx(); WX.days = sampleDays(); WX.live = false; WX.alerts = []; }

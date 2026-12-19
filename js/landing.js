@@ -132,7 +132,7 @@ function renderLive() {
   $('flBs').textContent = `Feels like ${deg(wc)} · ${pop}% ${now.snow > 0 ? 'snow' : 'rain'}${W.length ? ' · ' + W[0].text : ''}`;
   FLFX.set(mode, H.WX.live ? wxI(now) : 1);
   paintUnit();
-  const sw = { live: H.WX.live, code: now.code == null ? (now.snow > 0 ? 73 : 3) : now.code, cloud: now.cloud == null ? 90 : now.cloud, wind: now.wind * 1.609, tempC: (now.temp - 32) * 5 / 9, snowRate: (now.snow || 0) * 2.54, rainRate: (now.prec || 0) * 25.4 };
+  const sw = { live: H.WX.live, code: now.code == null ? (now.snow > 0 ? 73 : 3) : now.code, cloud: now.cloud == null ? 90 : now.cloud, wind: now.wind * 1.609, tempC: (now.temp - 32) * 5 / 9, snowRate: (now.snow || 0) * 2.54, rainRate: (now.prec || 0) * 25.4, elev: H.WX.elev != null ? H.WX.elev : null, snowDepth: now.sdep != null ? now.sdep : null };
   if (window.HearthScene) window.HearthScene.setWeather(sw); else window.addEventListener('load', () => window.HearthScene && renderLive(), { once: true });
 }
 // ---- Frost Line sky window: same photo as the hero, live effects on top ----
