@@ -122,7 +122,8 @@
   function demoScenario(area) {
     const at = (dn, de) => ({ lat: area.lat + dn / 110.574, lon: area.lon + de / (111.32 * Math.cos(area.lat * Math.PI / 180)) });
     const now = Date.now(), min = 60000;
-    const Z = { ridge: 'North Ridge', river: 'Riverside', old: 'Old Town' };
+    // neighbourhood names that are true wherever the practice scenario is placed (homes sit north, south-east and in the centre)
+    const Z = { ridge: 'North side', river: 'South-east side', old: 'Town centre' };
     const H = (label, zone, dn, de, o) => Object.assign({ id: uid(), demo: true, label: 'Sample: ' + label, zone, people: 2, insulation: 'average', type: 'house', indoor: 68, hoursOff: 0, status: 'unchecked', lastCheck: null, elderly: false, infant: false, disability: false, medicalPower: false, alone: false, noHeat: false, powerOut: false, lowFood: false, lowMeds: false }, at(dn, de), o);
     const households = [
       H('12 Ridge Rd', Z.ridge, 2.4, -0.6, { elderly: true, alone: true, people: 1, insulation: 'poor', powerOut: true, hoursOff: 3, status: 'unchecked' }),
@@ -144,8 +145,8 @@
     ];
     const shelters = [
       Object.assign({ id: uid(), demo: true, name: 'Sample: Community Rec Center', capacity: 120, occupancy: 64, open: true, generator: true, pets: true, medical: false, verifiedAt: now - 25 * min }, at(0.3, -0.2)),
-      Object.assign({ id: uid(), demo: true, name: 'Sample: Riverside High School Gym', capacity: 200, occupancy: 188, open: true, generator: true, pets: false, medical: true, verifiedAt: now - 70 * min }, at(-1.1, 0.4)),
-      Object.assign({ id: uid(), demo: true, name: 'Sample: North Ridge Church Hall', capacity: 45, occupancy: 0, open: false, generator: false, pets: false, medical: false, verifiedAt: now - 300 * min }, at(2.5, 0.1))
+      Object.assign({ id: uid(), demo: true, name: 'Sample: High School Gym', capacity: 200, occupancy: 188, open: true, generator: true, pets: false, medical: true, verifiedAt: now - 70 * min }, at(-1.1, 0.4)),
+      Object.assign({ id: uid(), demo: true, name: 'Sample: North Side Church Hall', capacity: 45, occupancy: 0, open: false, generator: false, pets: false, medical: false, verifiedAt: now - 300 * min }, at(2.5, 0.1))
     ];
     const volunteers = [
       Object.assign({ id: uid(), demo: true, name: 'Sample volunteer A', skills: ['4x4 vehicle', 'first aid'], available: true }, at(0.1, 0.3)),
