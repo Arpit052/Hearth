@@ -34,6 +34,9 @@
   function uid0() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
   const key = () => { try { return sessionStorage.getItem('hearth.staffCode') || ''; } catch (x) { return ''; } };
   // residents receive other people's records with personal details removed (_r); their own request keeps what they typed
+  // the place this device chose; the server only sends records near it, and new records are stamped with it
+  const where = () => { const a = db.area || { lat: 46.7867, lon: -92.1005 }; return { lat: +a.lat, lon: +a.lon }; };
+  const whereQ = () => { const w = where(), m = (settings.mine || []).slice(-30); return 'lat=' + w.lat.toFixed(4) + '&lon=' + w.lon.toFixed(4) + (m.length ? '&mine=' + encodeURIComponent(m.join(',')) : ''); };
   const keepMine = (it, local) => it && it._r && local ? Object.assign({}, local, it) : it;
   const sync = { mode: 'local', rev: 0, snap: null,
     snapshot() { const s = { c: {}, f: {} }; COLLS.forEach(c => { s.c[c] = new Map((db[c] || []).map(it => [it.id, JSON.stringify(it)])); }); FIELDS.forEach(f => s.f[f] = JSON.stringify(db[f])); this.snap = s; },
@@ -41,7 +44,7 @@
       if (!this.snap) this.snapshot();
       const now = Date.now(), p = { upserts: {}, deletes: {}, fields: {}, fieldTimes: {} }; let any = false;
       COLLS.forEach(c => { const old = this.snap.c[c], seen = new Set();
-        (db[c] || []).forEach(it => { if (!it.id) it.id = uid0(); seen.add(it.id); const prev = old.get(it.id), cur = JSON.stringify(it);
+        (db[c] || []).forEach(it => { if (!it.id) it.id = uid0(); seen.add(it.id); if (!old.has(it.id) && !(isFinite(it.lat) && isFinite(it.lon)) && !isFinite(it.areaLat)) { const w = where(); it.areaLat = w.lat; it.areaLon = w.lon; } const prev = old.get(it.id), cur = JSON.stringify(it);
           if (prev !== cur) { it._u = now; old.set(it.id, JSON.stringify(it)); (p.upserts[c] = p.upserts[c] || []).push(it); any = true; } });
         [...old.keys()].forEach(id => { if (!seen.has(id)) { old.delete(id); (p.deletes[c] = p.deletes[c] || []).push(id); any = true; } }); });
       FIELDS.forEach(f => { const cur = JSON.stringify(db[f]); if (cur !== this.snap.f[f]) { this.snap.f[f] = cur; p.fields[f] = db[f]; p.fieldTimes[f] = now; any = true; } });
@@ -66,14 +69,16 @@
       FIELDS.forEach(f => { if (p.fields && f in p.fields) db[f] = p.fields[f]; });
       this.snapshot(); write(KEY, db); if (chan) chan.postMessage({ t: 'db' }); emit('remote');
     },
-    async pull() { const r = await fetch('api/db', { cache: 'no-store', headers: key() ? { 'X-Hearth-Staff': key() } : {} }); if (!r.ok) throw new Error(r.status); const s = await r.json();
+    async pull() { const r = await fetch('api/db?' + whereQ(), { cache: 'no-store', headers: key() ? { 'X-Hearth-Staff': key() } : {} }); if (!r.ok) throw new Error(r.status); const s = await r.json();
       COLLS.forEach(c => { const old = new Map((db[c] || []).map(x => [x.id, x])); db[c] = (s.db[c] || []).map(it => keepMine(it, old.get(it.id))); }); FIELDS.forEach(f => { if (f in s.db) db[f] = s.db[f]; }); this.rev = s.rev; this.snapshot(); write(KEY, db); emit('remote'); },
-    listen() { if (!('EventSource' in window)) return; if (this.es) this.es.close(); const es = this.es = new EventSource('api/events?id=' + CID + (key() ? '&k=' + encodeURIComponent(key()) : ''));
+    listen() { if (!('EventSource' in window)) return; if (this.es) this.es.close(); const es = this.es = new EventSource('api/events?id=' + CID + '&' + whereQ() + (key() ? '&k=' + encodeURIComponent(key()) : ''));
       es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
         if (m.hello) { if (m.rev !== this.rev && !read(PEND, []).length) this.pull().catch(() => {}); this.setMode('live'); this.drain(); return; }
         if (m.patch) { this.rev = m.rev; this.applyRemote(m.patch); } };
       es.onerror = () => this.setMode('offline'); },
     // after a code is accepted: fetch the full data this level may see and reconnect the live stream with it
+    // after the person picks a new place: send anything pending, then load that place's data and listen there
+    async rescope() { if (this.mode === 'local') return; try { await this.drain(); await this.pull(); } catch (e) {} this.listen(); },
     async rekey() { if (this.mode === 'local') return; try { await this.pull(); } catch (e) {} this.listen(); },
     setMode(m) { if (this.mode === m) return; this.mode = m; emit('sync'); },
     async start() {
@@ -171,8 +176,8 @@
     incidents[6].assignee = { kind: 'team', id: teams[1].id, name: teams[1].name };
     incidents[6].history.push({ t: now - 5 * min, text: 'Assigned to ' + teams[1].name });
     const news = [
-      { id: uid(), demo: true, level: 'warning', text: 'Sample: Warming centre open 24/7 at the Community Rec Center. Pets welcome.', createdAt: now - 60 * min },
-      { id: uid(), demo: true, level: 'info', text: 'Sample: Volunteers with 4x4 vehicles, check in at the Rec Center at 8 AM.', createdAt: now - 180 * min }
+      Object.assign({ id: uid(), demo: true, level: 'warning', text: 'Sample: Warming centre open 24/7 at the Community Rec Center. Pets welcome.', createdAt: now - 60 * min }, at(0.3, -0.2)),
+      Object.assign({ id: uid(), demo: true, level: 'info', text: 'Sample: Volunteers with 4x4 vehicles, check in at the Rec Center at 8 AM.', createdAt: now - 180 * min }, at(0.3, -0.2))
     ];
     return { households, shelters, volunteers, teams, roads, incidents, news, stock: { blankets: 140, food: 60, water: 90, meds: 4, heaters: 6 } };
   }

@@ -158,6 +158,7 @@ function route() {
   let v = location.hash.slice(1);
   if (!ROUTES[v]) v = 'welcome';
   const role = ROUTES[v].role;
+  if (v !== 'welcome' && !D().area) { askArea(v); return; }
   if (!canOpen(role)) { gateHint(); pendingRoute = v; $('gateErr').textContent = ''; $('gateCode').value = ''; $('gateTitle').textContent = GATE[role][0]; $('gateWhy').textContent = GATE[role][1]; $('gateDlg').showModal(); setTimeout(() => $('gateCode').focus(), 50); return; }
   view = v;
   if (v === 'welcome') { S.seenWelcome = true; Store.saveSettings(); }
@@ -237,8 +238,18 @@ async function geocode(q, box, done) {
     box.querySelectorAll('button').forEach(b => b.onclick = () => { const p = res[b.dataset.i]; done({ name: p.name + (p.admin1 ? ', ' + p.admin1 : ', ' + (p.country || '')), lat: p.latitude, lon: p.longitude, cc: p.country_code }); });
   } catch (e) { box.textContent = 'Could not reach the place search (offline?).'; }
 }
+// the app needs a place before it can show anything local: alerts, requests and updates are all scoped to it
+let areaNext = null;
+function askArea(v) {
+  areaNext = v; $('areaTitle').textContent = 'Where are you?'; $('areaWhy').hidden = false; $('areaDemo').hidden = false; $('areaX').style.display = 'none';
+  $('areaResults').textContent = ''; $('areaQ').value = ''; $('areaQ').placeholder = 'Your town or city';
+  if (!$('areaDlg').open) $('areaDlg').showModal(); setTimeout(() => $('areaQ').focus(), 30);
+}
+$('areaDlg').addEventListener('cancel', e => { if (areaNext) e.preventDefault(); });
+$('areaDemo').onclick = () => { $('areaDlg').close(); setArea(Object.assign({}, DEFAULT_AREA, { isDefault: false })); };
 function setArea(a) {
-  D().area = a; Store.commit();
+  D().area = a; Store.commit(); Store.sync.rescope();
+  if (areaNext) { const v = areaNext; areaNext = null; $('areaTitle').textContent = 'Choose your area'; $('areaWhy').hidden = true; $('areaDemo').hidden = true; $('areaX').style.display = ''; setTimeout(() => { if (location.hash.slice(1) === v) route(); else location.hash = v; }, 0); }
   Object.values(maps).forEach(mp => { mp.fitted = false; mp.fly(a.lat, a.lon, 12.5); });
   WX.hospitals = []; WX.hospLoaded = false; previewData.cache = null;
   if (a.cc === 'IN' || ['DE', 'FR', 'IT', 'ES', 'NL', 'BE', 'AT', 'SE', 'FI', 'NO', 'DK', 'PL', 'CZ', 'IE'].includes(a.cc)) S.num = '112';

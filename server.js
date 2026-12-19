@@ -1,7 +1,7 @@
 /* Hearth server: serves the web app and keeps every device in sync.
    - Static files from this folder.
    - GET  /api/health          liveness check (used by Render and the keep-alive ping)
-   - GET  /api/db              the shared community data and its revision number
+   - GET  /api/db              the data near the caller's chosen place (?lat=&lon=), as much as their access level allows
    - POST /api/patch           apply a change set (upserts / deletes / fields), then broadcast it
    - GET  /api/events          Server-Sent Events stream of patches, so screens update live
    Storage: Postgres when DATABASE_URL is set (survives restarts), otherwise a JSON file. */
@@ -109,6 +109,19 @@ function applyPatch(p, role) {
   return { out, denied: [...new Set(denied)] };
 }
 
+/* ---------------- where: every device only gets what is near the place it chose ----------------
+   Each record carries a position (its own lat/lon, or areaLat/areaLon stamped from the sender's chosen place).
+   A device sends its place with every read and live connection; records further than SCOPE_KM away are not sent,
+   so towns using the same server never see or clash with each other's emergencies and updates. */
+const SCOPE_KM = 60;
+const kmBetween = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+// a device's own requests (?mine=) always reach it, wherever it is now looking
+const whereOf = u => { const lat = parseFloat(u.searchParams.get('lat')), lon = parseFloat(u.searchParams.get('lon')); if (!(isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return null; return { lat, lon, mine: new Set((u.searchParams.get('mine') || '').split(',').filter(x => x && x.length <= 64).slice(0, 30)) }; };
+const posOf = it => isFinite(it.lat) && isFinite(it.lon) ? [it.lat, it.lon] : isFinite(it.areaLat) && isFinite(it.areaLon) ? [it.areaLat, it.areaLon] : null;
+const near = (it, w) => { if (!w || w.mine.has(it.id)) return true; const p = posOf(it); return !p || kmBetween(p[0], p[1], w.lat, w.lon) <= SCOPE_KM; };
+function scopeDb(db, w) { if (!w) return db; const o = Object.assign({}, db); COLLS.forEach(c => o[c] = (db[c] || []).filter(it => near(it, w))); return o; }
+function scopePatch(p, w) { if (!w || !p.upserts) return p; const o = Object.assign({}, p, { upserts: {} }); for (const c in p.upserts) o.upserts[c] = p.upserts[c].filter(it => near(it, w)); return o; }
+
 /* ---------------- what each level may read ----------------
    Residents get what they need to stay safe (shelters, roads, updates, teams, the status of their own request)
    and nothing personal about anyone else: no household list, no phone numbers, no volunteer details,
@@ -126,8 +139,11 @@ function redactPatch(p) { const o = Object.assign({}, p, { upserts: {} }); for (
 /* ---------------- live updates ---------------- */
 const clients = new Set();
 function broadcast(msg, except) {
-  const full = `data: ${JSON.stringify(msg)}\n\n`, pub = `data: ${JSON.stringify(Object.assign({}, msg, { patch: redactPatch(msg.patch) }))}\n\n`;
-  for (const c of clients) if (c.id !== except) c.res.write(c.role === 'public' ? pub : full);
+  for (const c of clients) {
+    if (c.id === except) continue;
+    let patch = scopePatch(msg.patch, c.where); if (c.role === 'public') patch = redactPatch(patch);
+    c.res.write(`data: ${JSON.stringify(Object.assign({}, msg, { patch }))}\n\n`);
+  }
 }
 setInterval(() => { for (const c of clients) c.res.write(': ping\n\n'); }, 25000);
 
@@ -167,10 +183,10 @@ const server = http.createServer((req, res) => {
     if (limited(req, 20, authHits)) return json(res, 429, { error: 'Too many tries. Wait a minute.' });
     return json(res, 200, { role: roleOf(req.headers['x-hearth-staff']) });
   }
-  if (url.pathname === '/api/db' && req.method === 'GET') { const r = roleOf(req.headers['x-hearth-staff']); return json(res, 200, r === 'public' ? { rev: state.rev, db: redactDb(state.db) } : state); }
+  if (url.pathname === '/api/db' && req.method === 'GET') { const r = roleOf(req.headers['x-hearth-staff']); const db = scopeDb(state.db, whereOf(url)); return json(res, 200, { rev: state.rev, db: r === 'public' ? redactDb(db) : db }); }
   if (url.pathname === '/api/events' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-    const c = { id: url.searchParams.get('id') || '', role: roleOf(url.searchParams.get('k')), res };
+    const c = { id: url.searchParams.get('id') || '', role: roleOf(url.searchParams.get('k')), where: whereOf(url), res };
     clients.add(c); res.write(`data: ${JSON.stringify({ hello: true, rev: state.rev })}\n\n`);
     req.on('close', () => clients.delete(c));
     return;

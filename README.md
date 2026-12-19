@@ -45,6 +45,10 @@ An SOS sent by a resident appears instantly in the command centre. When a coordi
 - **Volunteer matching:** distance + snow-capable vehicle + medical skills.
 - **Assistant:** keyword patterns mapped to approved guides. Life threats are always ranked first, and it never generates medical advice.
 
+## One server, many towns
+
+Hearth asks where you are before it shows anything. Every SOS, household, shelter, road report and update is stamped with its place, and the server only sends each device what lies within 60 km of the place it chose (plus its own requests, wherever they are). So Duluth's rescue team never sees an SOS from Delhi, and a road closure posted in Delhi never reaches residents in Duluth. Change your place and the app switches to that area's data.
+
 ## Access levels and privacy
 
 | Who | Sign-in | Can do | Can see |

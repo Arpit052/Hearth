@@ -500,10 +500,12 @@
   <p class="small" id="gateErr" style="color:var(--crit);margin:0"></p>
   <button class="hot" type="submit">Continue</button></div></form></dialog>
 
-<dialog id="areaDlg" aria-labelledby="areaTitle"><form id="areaForm"><div class="dlg-h"><h3 id="areaTitle" style="margin:0">Choose your area</h3><button type="button" class="ghost sm" data-close aria-label="Close"><i data-lucide="x"></i></button></div><div class="dlg-b grid">
+<dialog id="areaDlg" aria-labelledby="areaTitle"><form id="areaForm"><div class="dlg-h"><h3 id="areaTitle" style="margin:0">Choose your area</h3><button type="button" class="ghost sm" data-close id="areaX" aria-label="Close"><i data-lucide="x"></i></button></div><div class="dlg-b grid">
+  <p id="areaWhy" style="margin:0" hidden>Hearth shows the forecast, help requests, shelters and rescue updates for the place you choose, so people in other towns never get your alerts and you never get theirs.</p>
   <div class="row"><input id="areaQ" placeholder="Town or city" style="flex:1" autocomplete="off" aria-label="Town or city"><button type="submit"><i data-lucide="search"></i>Search</button></div>
   <button type="button" class="soft" id="areaGps"><i data-lucide="locate-fixed"></i>Use my location</button>
-  <div class="results" id="areaResults" style="display:grid;gap:6px"></div></div></form></dialog>
+  <div class="results" id="areaResults" style="display:grid;gap:6px"></div>
+  <button type="button" class="ghost" id="areaDemo" hidden><i data-lucide="map-pin"></i>Just trying it? Use the demo city: Duluth, Minnesota</button></div></form></dialog>
 
 <script src="vendor/lucide.min.js"></script>
 <script src="vendor/maplibre-gl.js"></script>
