@@ -646,3 +646,7 @@ body[data-wx=night] .hx-word .hx-word-t{background-image:radial-gradient(circle,
 .hx-card.hx-smoke .hx-o:hover{background:rgba(255,255,255,.1);color:#F5F8FB}
 .hx-word[data-tone=light] .hx-word-t{filter:drop-shadow(0 1px 0 rgba(255,255,255,.55))!important}
 .hx-word[data-tone=dark] .hx-word-t{filter:drop-shadow(0 1px 1px rgba(0,0,0,.25)) drop-shadow(0 4px 12px rgba(0,0,0,.18))!important}
+/* smoked surfaces always use their own light ink, whatever the page palette says */
+.hx-smoke b,.hx-smoke strong,.hx-smoke h1,.hx-smoke h2,.hx-smoke h3{color:var(--s-fg,#F5F8FB)!important}
+.hx-smoke p,.hx-smoke li,.hx-smoke small{color:var(--s-2,rgba(245,248,251,.78))}
+.hx-wx .hx-hr small,.hx-wx .hx-days .dp{color:#8FD0FF!important}
