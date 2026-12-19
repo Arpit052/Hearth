@@ -34,7 +34,7 @@
   </nav>
   <div class="tools">
     <button type="button" class="areaBtn" id="areaBtn"><i data-lucide="map-pin"></i><span id="areaName">Set area</span></button>
-    <select id="unit" aria-label="Units"><option value="F">°F</option><option value="C">°C</option></select>
+    <select id="unit" aria-label="Units" hidden><option value="F">°F</option><option value="C">°C</option></select><div class="unit-seg" id="unitSeg" role="group" aria-label="Temperature unit"><button type="button" data-u="F">°F</button><button type="button" data-u="C">°C</button></div>
     <select id="num" aria-label="Emergency number region"><option value="911">US/CA 911</option><option value="112">IN/EU 112</option><option value="999">UK 999</option><option value="000">AU 000</option></select>
     <span class="net" id="net"><i class="dot"></i><span>Online</span></span>
     <a class="call" id="callLink" href="tel:911"><i data-lucide="phone"></i><span id="callNum">911</span></a>
@@ -361,7 +361,7 @@
     <div class="card"><div class="row between"><h3>Shelters</h3><button type="button" class="soft sm" id="addShelterBtn"><i data-lucide="plus"></i>Add</button></div><p class="small mute">Residents see capacity and the time it was last verified. Update it at least every few hours.</p><div id="shelterList"></div></div>
     <div class="card"><h3>Supply requests and matching</h3><p class="small mute">Hearth suggests the best available volunteer by distance, vehicle and skills. Stock is reserved when you assign.</p><div id="matchList"></div></div>
     <div class="card"><h3>Stock on hand</h3><div id="stockList"></div></div>
-    <div class="card"><div class="row between"><h3>Volunteers</h3><button type="button" class="soft sm" id="addVolBtn"><i data-lucide="user-plus"></i>Register</button></div><div id="volList"></div></div>
+    <div class="card"><div class="row between"><h3>Volunteers</h3><button type="button" class="soft sm" id="addVolBtn"><i data-lucide="user-plus"></i>Add a volunteer</button></div><p class="small mute">Add people in your community who can help: a driver with a 4x4, a nurse, someone with spare blankets. Hearth then suggests the best one for each supply request above, and you assign them with one tap.</p><div id="volList"></div></div>
   </div>
 </div></section>
 
@@ -392,6 +392,7 @@
     <div class="cmd-rwrap"><button type="button" class="fold-x fold-x-r" data-fold="r" aria-expanded="true" aria-label="Hide incident details"><i data-lucide="panel-right-close"></i></button><aside class="cmd-right panel" id="incDetail" aria-label="Selected incident"></aside></div>
     <button type="button" class="fold-tab fold-tab-r" data-fold="r" aria-expanded="true" aria-label="Show incident details"><i data-lucide="file-text"></i>Details</button>
     <div class="map-ctrl" id="opsCtrl"></div>
+    <div class="map-key" id="opsKey"><button type="button" class="map-key-b" id="opsKeyBtn" aria-expanded="false"><i data-lucide="info"></i>Map key</button><div class="map-key-p ops-leg" id="opsKeyP" hidden><span><i class="lg-pin" style="--c:#C8463D">87</i>Someone asking for help. Number = how critical (out of 100)</span><span><i class="lg-home" style="--c:#5BB98C"></i>Household. Green safe, orange needs help, red critical, grey not checked</span><span><i class="lg-team"></i>Rescue team (green = free)</span><span><i class="lg-sq" style="--c:#5E8F6A"></i>Shelter, with free spaces</span><span><i class="lg-sq" style="--c:#4F7F93">+</i>Hospital</span><span><i class="lg-road">✕</i>Road blocked</span><span><i class="lg-road" style="background:#C9A43A">!</i>Road slow or icy</span><span><i class="lg-line"></i>Route for the team</span></div></div>
     <div class="cmd-layers panel" id="opsLayers"><span class="label">Basemap</span><div class="map-bases inline" id="opsBases"></div><span class="label">Layers</span><div class="lyr" id="opsLyr"></div></div>
     <select id="opsFilter" hidden aria-hidden="true"><option value="open">Open</option><option value="new">Unassigned</option><option value="crit">Critical</option><option value="all">All</option><option value="resolved">Resolved</option></select>
   </div>

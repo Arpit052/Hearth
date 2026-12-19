@@ -222,3 +222,9 @@ body[data-surface=ops] .foot{background:#05111a}
 @keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 button:active:not(:disabled),a.ci-l:active,.ci-b:active{transform:scale(.97);transition:transform .08s}
 @media(prefers-reduced-motion:reduce){.view:not([hidden]){animation:none}}
+.unit-seg{display:inline-flex;padding:3px;border-radius:99px;border:1px solid var(--line);background:var(--surface,#fff);gap:2px}
+.unit-seg button{border:0!important;background:none!important;padding:5px 10px!important;border-radius:99px!important;font:700 12.5px var(--sans)!important;color:var(--mute)!important;min-height:0!important;height:auto!important}
+.unit-seg button[aria-pressed=true]{background:var(--ink)!important;color:var(--bg,#fff)!important}
+.hh-loc{padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.hh-pick{height:220px;border-radius:10px;overflow:hidden;position:relative}
+.hh-pick .maplibregl-ctrl-bottom-right{display:none}

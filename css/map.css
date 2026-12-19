@@ -267,3 +267,11 @@ body[data-view=ops] .foot,body[data-view=me-help] .foot{display:none}
 .stepper li{position:relative;padding-top:12px;font:600 10.5px/1.25 var(--sans);color:rgba(255,255,255,.4)}
 .stepper li::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:99px;background:rgba(255,255,255,.1)}
 .stepper li.on{color:#EEF2F5}.stepper li.on::before{background:var(--c)}
+.inc-s b i{font-style:normal;font-size:9px;opacity:.65;margin-left:1px}
+.map-key{position:absolute;z-index:6;left:396px;bottom:16px;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:8px}
+.map-key-b{display:inline-flex!important;align-items:center;gap:7px;height:36px;padding:0 13px!important;border-radius:11px!important;background:rgba(17,22,29,.88)!important;border:1px solid rgba(255,255,255,.12)!important;color:#EEF2F5!important;font:600 13px var(--sans)!important;box-shadow:0 10px 26px -12px rgba(0,0,0,.6)}
+.map-key-b svg{width:15px;height:15px}
+.map-key-p{width:300px;padding:14px 16px;border-radius:14px;background:rgba(17,22,29,.94);border:1px solid rgba(255,255,255,.1);box-shadow:0 20px 50px -20px rgba(0,0,0,.7)}
+.map-key-p[hidden]{display:none!important}
+.lg-line{width:22px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,#E8A23A 0 6px,transparent 6px 9px)}
+@media(max-width:900px){.map-key{left:16px;bottom:70px}}
