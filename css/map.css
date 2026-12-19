@@ -208,3 +208,11 @@ body[data-view=ops] .foot,body[data-view=me-help] .foot{display:none}
 @media(max-width:900px){.cmd-rwrap{position:static;width:auto;max-height:none;margin:12px}.fold-x,.fold-tab{display:none!important}.cmd-left{max-height:none}}
 .cmd-rwrap .cmd-right>:first-child{padding-right:38px}
 @media(max-width:900px){.cmd-rwrap{order:3}}
+/* household pins: house shape in status colour, with a readable label */
+.mk-home{display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.mk-home .mk-hp{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c,#87949D);border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.3);display:grid;place-items:center}
+.mk-home .mk-hp svg{width:13px;height:13px;color:#fff;transform:rotate(45deg)}
+.mk-home .mk-hl{margin-top:3px;padding:2px 7px;border-radius:7px;background:rgba(255,255,255,.94);color:#1F2429;font:700 10.5px/1.3 var(--sans,system-ui);white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.18);max-width:130px;overflow:hidden;text-overflow:ellipsis}
+.mk-home.st-critical .mk-hp{animation:mkPulse 1.6s infinite}
+@keyframes mkPulse{0%{box-shadow:0 0 0 0 rgba(200,70,61,.6)}70%{box-shadow:0 0 0 12px rgba(200,70,61,0)}100%{box-shadow:0 0 0 0 rgba(200,70,61,0)}}
+.mk-road{font-weight:800}

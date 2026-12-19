@@ -135,8 +135,10 @@
         </div>
         <div class="story-vis sv2">
           <div class="sv-head"><span class="label">Indoor temperature after the heating stops</span><span class="sv-out">Outside: <b id="svOut">0°F</b></span></div>
+          <p class="sv-cap">Picture an average home on a freezing night when the heating stops. The line is the temperature <b>inside</b> the rooms, hour by hour. Scroll to watch it fall.</p>
           <div class="sv-read"><b class="num" id="storyT">68°F</b><span class="sv-chip" id="svChip">Comfortable</span><span class="sv-h" id="storyH">Hour 0</span></div>
           <svg viewBox="0 0 520 300" class="sv-chart" id="svChart" role="img" aria-label="Indoor temperature falls from 68 degrees to below 50 within about eight hours"></svg>
+          <div class="sv-ax2"><span>↑ room temperature</span><span>hours since the heating stopped →</span></div>
           <div class="sv-leg"><span><i style="background:#5BB98C"></i>Comfortable</span><span><i style="background:#E8A23A"></i>Cold: older adults and babies at risk</span><span><i style="background:#E5484D"></i>Danger: hypothermia</span></div>
         </div>
       </div>
@@ -241,7 +243,7 @@
   </div>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><div class="row between"><h3>My requests</h3><span class="tiny mute">Live status</span></div><div id="myReqs"></div></div>
-    <div class="card"><div class="row between"><h3>Next 72 hours</h3><span class="tiny mute"><b style="color:var(--hot)">Feels like</b> · <b style="color:var(--info)">Air</b> · bars: snow</span></div><svg class="chart" id="wxChart" role="img" aria-label="72-hour forecast chart"></svg><p class="small mute" id="wxNote" style="margin:0"></p></div>
+    <div class="card"><div class="row between"><h3>Next 3 days</h3><span class="tiny mute">How cold it will feel outside</span></div><div id="wxDays" class="wxd"></div><p class="small mute" id="wxNote" style="margin:10px 0 0"></p></div></div>
   </div>
 </div></section>
 
@@ -305,10 +307,17 @@
       <div class="idc" id="idCard"></div>
       <div class="card">
         <h3>Check in with family</h3>
-        <div class="row"><button type="button" class="ok" data-ci="ok"><i data-lucide="circle-check"></i>I'm safe</button><button type="button" class="hot" data-ci="help"><i data-lucide="triangle-alert"></i>I need help</button></div>
+        <p class="small mute" style="margin:2px 0 10px">Pick how you are. Hearth writes the message with the time and a map link to where you are.</p>
+        <div class="ci-opts"><button type="button" data-ci="ok" class="ci-b ok-b"><i data-lucide="circle-check"></i>I'm safe</button><button type="button" data-ci="power" class="ci-b"><i data-lucide="zap-off"></i>Power is out, I'm OK</button><button type="button" data-ci="leave" class="ci-b"><i data-lucide="door-open"></i>Leaving for a shelter</button><button type="button" data-ci="help" class="ci-b help-b"><i data-lucide="triangle-alert"></i>I need help</button></div>
+        <label class="small" style="display:flex;align-items:center;gap:8px;margin:10px 0 0">Next check-in in <select id="ciNext" style="width:auto;padding:6px 10px"><option value="2">2 hours</option><option value="4" selected>4 hours</option><option value="8">8 hours</option></select></label>
         <p class="msg" id="ciMsg">Pick one to write your message.</p>
-        <div class="row"><button type="button" class="soft sm" id="ciCopy"><i data-lucide="copy"></i>Copy message</button><a class="small" id="ciSms" href="sms:">Open in text messages</a></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="soft sm" id="ciCopy"><i data-lucide="copy"></i>Copy</button><a class="ci-l" id="ciSms" href="sms:"><i data-lucide="message-square"></i>Text message</a><a class="ci-l" id="ciWa" href="https://wa.me/" target="_blank" rel="noopener"><i data-lucide="message-circle"></i>WhatsApp</a><a class="ci-l" id="ciCall" href="#" hidden><i data-lucide="phone"></i><span>Call contact</span></a></div>
       </div>
+      <div class="card">
+        <div class="row between"><h3 style="margin:0">Family members</h3><button type="button" class="soft sm" id="famAdd"><i data-lucide="user-plus"></i>Add a family member</button></div>
+        <p class="small mute" style="margin:4px 0 10px">Add the people you look after. Responders see who is in the home and who needs extra care. Saved only on this device.</p>
+        <div id="famList" class="fam"></div>
+      </div></div>
     </div>
   </div>
 </div></section>
@@ -316,6 +325,9 @@
 <!-- ===================== COMMUNITY: OVERVIEW ===================== -->
 <section class="view" id="v-com" hidden><div class="wrap" style="padding:22px 18px 48px">
   <div class="row between"><div><h2 style="margin:0">Community overview</h2><p class="mute small" style="margin:4px 0 0" id="comSub"></p></div><a href="#com-homes"><button type="button" class="soft sm"><i data-lucide="list-checks"></i>Run welfare checks</button></a></div>
+  <div class="com-intro" id="comIntro"><div><b>What is a community in Hearth?</b><p class="small">One neighbourhood, village, housing society or building, run by a <b>coordinator</b>: a ward officer, resident welfare association, NGO or local fire station volunteer. Staff sign in with a code.</p></div>
+    <ol class="small"><li><b>Households</b> join when residents tap “Get protected”, or a coordinator adds them door to door.</li><li><b>Welfare checks</b> mark each home safe, needs help or unreachable.</li><li><b>Shelters, volunteers and announcements</b> are added by the coordinator and reach every resident.</li></ol>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><a href="#com-homes" class="ci-l"><i data-lucide="house-plus"></i>Add households</a><a href="#com-res" class="ci-l"><i data-lucide="house"></i>Add a shelter</a><a href="#com-news" class="ci-l"><i data-lucide="megaphone"></i>Post an announcement</a></div></div>
   <div class="kpis" style="margin-top:16px" id="comKpis"></div>
   <div class="stack" id="comStack"></div>
   <p class="tiny mute" style="margin:0 0 16px">Household status from today's welfare checks</p>
@@ -396,7 +408,7 @@
   <div class="grid g2">
     <div class="card">
       <h3>Fair allocation of scarce supplies</h3>
-      <p class="small mute">When there isn't enough for everyone, Hearth splits what you have by need: people in each zone weighted by their vulnerability and whether they have heat.</p>
+      <ol class="plan-steps small"><li>Pick what you have to hand out, and how many.</li><li>Hearth adds up who needs it in each zone: more for homes without heat, older people, babies and medical needs.</li><li>If there isn't enough, everyone gets a fair share of what there is, neediest first.</li></ol>
       <div class="grid g4"><label>Item <select id="alItem"><option value="blankets">Blankets</option><option value="heaters">Safe heaters</option><option value="food">Food (3-day packs)</option><option value="water">Water (gallons)</option></select></label><label>Quantity available <input id="alQty" type="number" min="0" value="100"></label></div>
       <div id="allocOut" style="margin-top:10px"></div>
     </div>

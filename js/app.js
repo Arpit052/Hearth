@@ -110,12 +110,14 @@ function getMap(id, opts) {
 }
 function fit(mp, pts, o) { if (!mp || mp.fitted || !pts.length) return; mp.fitted = true; mp.onReady(() => mp.fit(pts, o)); }
 /* marker vocabulary: one coherent system */
+const RD = { clear: ['Clear', '#4E9A6A', 'circle-check', '✓', 'var(--ok)'], caution: ['Caution', '#C9A43A', 'triangle-alert', '!', 'var(--watch)'], blocked: ['Blocked', '#C8463D', 'octagon-x', '✕', 'var(--crit)'] }, rd = r => RD[r.status] || RD.blocked;
 const MK = {
   incident: (i, t, sel, onClick) => ({ lat: i.lat, lon: i.lon, anchor: 'bottom', color: BANDHEX[t.band], cls: 'mk-inc' + (sel ? ' sel' : '') + (t.band === 'Critical' && i.status === 'new' ? ' urgent' : '') + (i.status !== 'new' ? ' taken' : ''), html: `<span class="mk-pin"><b>${t.score}</b></span>`, title: HS.INCIDENT_TYPES[i.type].label + ', ' + t.band + ' ' + t.score, onClick }),
   shelter: (s, onClick) => ({ lat: s.lat, lon: s.lon, color: s.open ? '#5E8F6A' : '#87949D', cls: 'mk-sq', html: `<span class="mk-ico"><svg viewBox="0 0 16 16"><path d="M2.5 14V7.5L8 3l5.5 4.5V14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>${s.open ? `<span class="mk-tag">${Math.max(0, s.capacity - s.occupancy)}</span>` : ''}`, title: s.name + (s.open ? ', ' + Math.max(0, s.capacity - s.occupancy) + ' spaces free' : ', closed'), onClick }),
   hospital: (h, onClick) => ({ lat: h.lat, lon: h.lon, color: '#4F7F93', cls: 'mk-sq', html: '<span class="mk-ico"><svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>', title: h.name + ', hospital', onClick }),
   team: (t, onClick) => ({ lat: t.lat, lon: t.lon, color: t.available ? '#5E8F6A' : '#87949D', cls: 'mk-team', html: `<span class="mk-ico"><svg viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z" fill="currentColor"/></svg></span><span class="mk-lbl">${esc(t.name.split(' (')[0])}</span>`, title: t.name + (t.available ? ', available' : ', busy'), onClick }),
-  road: r => ({ lat: r.lat, lon: r.lon, color: r.status === 'caution' ? '#C9A43A' : '#C8463D', cls: 'mk-road' + (r.verified ? '' : ' unv'), html: `<span>${r.status === 'caution' ? '!' : '✕'}</span>`, title: r.label + (r.verified ? ' (verified)' : ' (unverified report)'), popup: `<b>${esc(r.label)}</b><br>${r.status === 'caution' ? 'Caution' : 'Blocked'} · ${r.verified ? 'Verified' : '<span style="color:var(--warn)">Unverified report</span>'} · ${ago(r.reportedAt)}` }),
+  road: r => ({ lat: r.lat, lon: r.lon, color: rd(r)[1], cls: 'mk-road' + (r.verified ? '' : ' unv'), html: `<span>${rd(r)[3]}</span>`, title: r.label + (r.verified ? ' (verified)' : ' (unverified report)'), popup: `<b>${esc(r.label)}</b><br>${rd(r)[0]} · ${r.verified ? 'Verified' : '<span style="color:var(--warn)">Unverified report</span>'} · ${ago(r.reportedAt)}` }),
+  home: (h, onClick) => ({ lat: h.lat, lon: h.lon, anchor: 'bottom', color: STHEX[h.status] || '#87949D', cls: 'mk-home st-' + h.status, html: `<span class="mk-hp"><svg viewBox="0 0 16 16"><path d="M2.5 14V7.2L8 2.8l5.5 4.4V14z" fill="currentColor"/></svg></span><span class="mk-hl">${esc(String(h.label).replace('Sample: ', ''))}</span>`, title: `${h.label}: ${STATUS[h.status] || h.status}${h.people ? ', ' + h.people + ' people' : ''}`, popup: `<b>${esc(h.label)}</b><br>${esc(STATUS[h.status] || '')} · ${h.people || 1} people${h.zone ? ' · ' + esc(h.zone) : ''}${[h.elderly && 'older adult', h.infant && 'infant', h.medicalPower && 'medical equipment', h.noHeat && 'no heat'].filter(Boolean).length ? '<br><span style="color:#C47432">' + [h.elderly && 'older adult', h.infant && 'infant', h.medicalPower && 'medical equipment', h.noHeat && 'no heat'].filter(Boolean).join(', ') + '</span>' : ''}`, onClick }),
   you: a => ({ lat: a.lat, lon: a.lon, cls: 'mk-you', html: '<i></i>', title: 'Your area: ' + a.name })
 };
 const routeLayers = id => [
@@ -214,12 +216,12 @@ function setArea(a) {
   $('num').value = S.num; Store.saveSettings();
   loadWeather(true);
   // show the chosen place, not what was typed, and bring the person back to the live conditions at the top
-  ['setupCity', 'areaQ'].forEach(id => { if ($(id)) $(id).value = a.name; });
+  if ($('setupCity')) $('setupCity').value = a.name; if ($('areaQ')) { $('areaQ').value = ''; $('areaQ').placeholder = a.name; }
   if (document.body.dataset.page === 'landing') window.scrollTo({ top: 0, behavior: 'smooth' });
   if (window.Landing) Landing.update();
   toast('Area set to ' + a.name);
 }
-$('areaBtn').onclick = () => { $('areaResults').textContent = ''; $('areaDlg').showModal(); };
+$('areaBtn').onclick = () => { $('areaResults').textContent = ''; $('areaQ').value = ''; $('areaQ').placeholder = area().name + ' (type a new place)'; $('areaDlg').showModal(); setTimeout(() => $('areaQ').focus(), 30); };
 $('areaForm').addEventListener('submit', e => { e.preventDefault(); const q = $('areaQ').value.trim(); if (q) geocode(q, $('areaResults'), a => { $('areaDlg').close(); setArea(a); }); });
 $('areaGps').onclick = () => {
   if (!navigator.geolocation) { $('areaResults').textContent = 'Location is not available in this browser.'; return; }
@@ -268,10 +270,12 @@ function renderMe() {
     const txt = i.queued ? 'Saved offline. Sends automatically when you reconnect' : { 1: 'Received, waiting for a responder', 2: 'Assigned to ' + (i.assignee ? i.assignee.name : 'a responder'), 3: (i.assignee ? i.assignee.name : 'Responder') + ' is on the way', 4: 'Resolved' }[st];
     return `<div class="req"><i data-lucide="${i.queued ? 'cloud-off' : st === 4 ? 'circle-check' : 'radio'}" style="color:${st === 4 ? 'var(--ok)' : 'var(--hot)'}"></i><div><b>${esc(HS.INCIDENT_TYPES[i.type].label)}</b><div class="small mute">${esc(txt)} · ${ago(i.createdAt)}</div><div class="steps3">${[1, 2, 3, 4].map(k => `<i class="${st >= k ? 'on' : ''}"></i>`).join('')}</div></div></div>`;
   }).join('') : '<div class="empty small">No requests. If you need help, press SOS.</div>';
-  const H = WX.hours;
-  lineChart($('wxChart'), [{ v: H.map(x => Tn(x.temp)), c: '#6E9AAE' }, { v: H.map(x => Tn(HS.windChill(x.temp, x.wind))), c: '#C47A35', w: 2.5 }], { bars: H.map(x => x.snow), marks: [{ v: Tn(32), c: '#6FA9BE', label: 'freezing' }].concat(Math.min(...H.map(x => HS.windChill(x.temp, x.wind))) <= -18 ? [{ v: Tn(-18), c: '#C8463D', label: 'frostbite in 30 min' }] : []), xl: i => hr(H[i].t) });
+  const H = WX.hours.slice(0, 72), days = [];
+  H.forEach(x => { const d = new Date(x.t), k = d.toDateString(); let o = days.find(y => y.k === k); if (!o) days.push(o = { k, t: x.t, lo: 99, loT: x.t, hi: -99, snow: 0 }); const f = HS.windChill(x.temp, x.wind); if (f < o.lo) { o.lo = f; o.loT = x.t; } o.hi = Math.max(o.hi, x.temp); o.snow += x.snow || 0; });
+  const lvl = f => f <= -18 ? ['Dangerous cold', 'var(--crit)', 'Frostbite in 30 min on bare skin'] : f <= 14 ? ['Very cold', 'var(--warn)', 'Cover up fully outside'] : f <= 32 ? ['Freezing', 'var(--watch)', 'Ice on roads and steps'] : f <= 50 ? ['Cold', 'var(--info)', 'Wear warm layers'] : ['Mild', 'var(--ok)', 'No cold danger'];
+  $('wxDays').innerHTML = days.slice(0, 3).map((d, i) => { const L = lvl(d.lo); return `<div class="wxd-r" style="--c:${L[1]}"><div class="wxd-d"><b>${i ? new Date(d.t).toLocaleDateString(undefined, { weekday: 'long' }) : 'Today'}</b><span class="wxd-l">${L[0]}</span></div><div class="wxd-v"><span>Coldest <b>${T(d.lo)}</b> <small>around ${new Date(d.loT).toLocaleTimeString(undefined, { hour: 'numeric' })}</small></span><span>Warmest <b>${T(d.hi)}</b></span>${d.snow >= .1 ? `<span>Snow <b>${SN(d.snow)}</b></span>` : ''}</div><div class="wxd-n small">${L[2]}</div></div>`; }).join('');
   const worst = H.reduce((a, b) => HS.windChill(b.temp, b.wind) < HS.windChill(a.temp, a.wind) ? b : a);
-  $('wxNote').textContent = `Coldest: feels like ${T(HS.windChill(worst.temp, worst.wind))} around ${hr(worst.t)}.`;
+  $('wxNote').textContent = `"Coldest" is how cold it feels with the wind. The coldest moment is around ${hr(worst.t)}, feeling like ${T(HS.windChill(worst.temp, worst.wind))}.`;
 }
 
 /* ---------- SOS ---------- */
@@ -363,9 +367,8 @@ function renderCheckOut() {
     const i = series.findIndex(v => v < lim), H = WX.hours;
     reqType = 'noheat';
     F(i >= 0 && i <= 6 ? 3 : 2, 'thermometer-snowflake', 'No heating', `Hearth's heat-loss model, using tonight's forecast, says your home stays above ${T(lim)} for <b>${i < 0 ? 'at least 72 hours' : 'about ' + i + ' hours'}</b>${i >= 0 ? ` (until ${clock(H[i].t)})` : ''}.${(A.kids || A.elder) ? ` We use ${T(55)} because infants and older people lose heat faster.` : ''}`);
-    heatBlock = `<div class="card" style="margin-top:12px;background:var(--soft);box-shadow:none"><div class="small mute">Safe at home for</div><div class="big" style="color:${i >= 0 && i <= 6 ? 'var(--crit)' : i >= 0 && i <= 18 ? 'var(--warn)' : 'var(--ok)'}">${i < 0 ? '72+ h' : i + ' h'}</div><svg class="chart" id="ckChart" style="height:170px" role="img" aria-label="Indoor temperature forecast"></svg>
+    heatBlock = `<div class="card" style="margin-top:12px;background:var(--soft);box-shadow:none"><div class="small mute">Safe at home for</div><div class="big" style="color:${i >= 0 && i <= 6 ? 'var(--crit)' : i >= 0 && i <= 18 ? 'var(--warn)' : 'var(--ok)'}">${i < 0 ? '72+ h' : i + ' h'}</div>${(() => { const lo = Math.min(...series.slice(0, 72)), loK = series.indexOf(lo), pct = i < 0 ? 100 : Math.max(3, i / 72 * 100); return `<div class="tl"><i style="width:${pct}%"></i>${i >= 0 ? '<b></b>' : ''}</div><div class="tl-l"><span>Now</span><span>${i < 0 ? 'Still warm enough at the end of the forecast (72 h)' : 'Too cold inside from about ' + clock(H[i].t)}</span></div><div class="tl-s"><div><b>${T(series[0])}</b><span>inside now</span></div><div><b>${T(lo)}</b><span>coldest inside, ${clock(H[Math.max(0, loK)].t)}</span></div><div><b>${T(lim)}</b><span>danger line</span></div></div>`; })()}
       <ol class="small" style="padding-left:18px;margin:8px 0 0"><li><b>Now:</b> one small room, door shut, blankets over windows. Layers, hats, dry socks. Warm food and drinks.</li><li><b>Now:</b> no oven, grill or generator indoors for heat (carbon monoxide).</li>${i >= 0 ? `<li><b>By ${clock(H[Math.max(0, i - 3)].t)}:</b> let taps drip, open sink cabinets, fill jugs with water.</li><li><b>Before ${clock(H[Math.max(0, i - 2)].t)}:</b> leave for a warming shelter or someone with heat.</li>` : '<li>Your home should stay safe through the forecast, but leave if anyone feels unwell.</li>'}</ol><p class="tiny mute" style="margin:8px 0 0">Estimate from a physics model, not a guarantee. If you feel unsafe, leave early.</p></div>`;
-    setTimeout(() => { if ($('ckChart')) lineChart($('ckChart'), [{ v: outdoorTemps().map(Tn), c: '#6E9AAE', w: 1.5 }, { v: series.map(Tn), c: '#C47A35', w: 2.5 }], { marks: [{ v: Tn(lim), c: '#C8463D', label: T(lim) + ' danger line' }], xl: k => hr(H[k].t) }); }, 0);
   }
   if (A.medpower) { F(2, 'plug-zap', 'Powered medical equipment', 'Keep backup batteries charged, tell your power company you depend on electricity, and plan which shelter with a generator you would go to. If power fails, go early.', ['Shelters with generators', '#me-help']); reqType = reqType || 'medpower'; }
   if (A.food === false || A.water === false) { F(2, 'package', 'Low on ' + [A.food === false && 'food', A.water === false && 'water'].filter(Boolean).join(' and '), 'You need 3 days of food that needs no cooking and 1 gallon (4 L) of water per person per day. Ask your community for supplies.'); reqType = reqType || 'supplies'; }
@@ -392,15 +395,17 @@ function helpPlaces() {
   const a = helpFrom || area();
   const sh = D().shelters.map(s => ({ ...s, kind: 'shelter', key: 's' + s.id, d: HS.km(a, s) })).sort((x, y) => (y.open - x.open) || x.d - y.d);
   const ho = WX.hospitals.map((h, k) => ({ ...h, kind: 'hospital', key: 'h' + k, d: HS.km(a, h) })).sort((x, y) => x.d - y.d).slice(0, 12);
-  return { a, sh, ho };
+  const pl = sh.length ? [] : (WX.places || []).map((p, k) => ({ ...p, pkind: 'place', key: 'p' + k, d: HS.km(a, p), open: true, capacity: 0, occupancy: 0 })).sort((x, y) => x.d - y.d).slice(0, 10);
+  return { a, sh, ho, pl };
 }
 function renderHelp() {
-  const mp = getMap('helpMap', { three: true }), { a, sh, ho } = helpPlaces();
+  const mp = getMap('helpMap', { three: true }), { a, sh, ho, pl } = helpPlaces();
   const sel = k => () => { helpSel = k; renderHelp(); ic(); };
   if (mp) {
     if (!mp.ctl) { mp.ctl = 1; mp.controls($('helpCtrl'), { locate: locateMe }); mp.basemaps($('helpBases')); }
     mp.setMarkers('you', [MK.you(a)]);
-    mp.setMarkers('places', sh.map(s => Object.assign(MK.shelter(s, sel(s.key)), helpSel === s.key ? { cls: 'mk-sq sel' } : {})).concat(ho.map(h => Object.assign(MK.hospital(h, sel(h.key)), helpSel === h.key ? { cls: 'mk-sq sel' } : {}))));
+    const selC = (m, k) => Object.assign(m, helpSel === k ? { cls: 'mk-sq sel' } : {});
+    mp.setMarkers('places', [].concat(pl.map(p => selC(Object.assign(MK.hospital(p, sel(p.key)), { color: '#5E8F6A', title: p.name + ', ' + p.kind }), p.key)), sh.map(x => selC(MK.shelter(x, sel(x.key)), x.key)), ho.map(h => selC(MK.hospital(h, sel(h.key)), h.key))));
     mp.setMarkers('roads', D().roads.map(MK.road));
     fit(mp, [a].concat(sh.slice(0, 4), ho.slice(0, 3)), { padding: { top: 80, bottom: 80, left: innerWidth > 900 ? 460 : 40, right: 80 } });
   }
@@ -408,14 +413,14 @@ function renderHelp() {
   const row = (p, ico, c, meta, extra) => `<button type="button" class="prow${helpSel === p.key ? ' on' : ''}" data-k="${p.key}" style="--c:${c}"><span class="ic"><i data-lucide="${ico}"></i></span><span class="pt"><b>${esc(p.name)}</b><span class="small mute">${meta}</span>${extra || ''}</span><span class="pd num">${KM(p.d)}</span></button>`;
   if (helpTab === 'shelters') html = sh.length ? sh.map(s => { const free = Math.max(0, s.capacity - s.occupancy), pct = Math.min(100, s.occupancy / s.capacity * 100), stale = Date.now() - s.verifiedAt > 3 * 3600e3;
       return row(s, 'house', s.open ? 'var(--ok)' : 'var(--mute)', s.open ? (free ? `${free} of ${s.capacity} spaces free` : 'Full') : 'Closed', s.open ? `<span class="cap"><i style="width:${pct}%;background:${pct > 90 ? 'var(--crit)' : pct > 70 ? 'var(--warn)' : 'var(--ok)'}"></i></span><span class="tiny" style="color:${stale ? 'var(--warn)' : 'var(--mute)'}">Verified ${ago(s.verifiedAt)}${stale ? '. Call ahead' : ''}</span>` : ''); }).join('')
-      : `<div class="empty small">Your community hasn't listed shelters yet.${area().cc === 'US' ? ' In the U.S., call <b>211</b> to find a warming centre.' : ' Contact your local authority.'}</div>`;
+      : (pl.length ? `<p class="small mute" style="margin:0 0 8px">No shelters listed by your community yet. These public buildings near you often open as warming centres: call or check before you go.</p>` + pl.map(p => row(p, p.kind === 'Library' ? 'library' : p.kind === 'Shelter' ? 'house' : 'landmark', 'var(--ok)', esc(p.kind))).join('') + '<p class="tiny mute" style="margin-top:8px">From OpenStreetMap.</p>' : `<div class="empty small">Your community hasn't listed shelters yet.${area().cc === 'US' ? ' In the U.S., call <b>211</b> to find a warming centre.' : ' Contact your local authority.'}</div>`);
   else if (helpTab === 'hosp') html = !WX.hospLoaded ? [1, 2, 3].map(() => '<div class="prow"><span class="ic skel"></span><span class="pt"><span class="skel" style="height:14px;width:70%;display:block"></span><span class="skel" style="height:11px;width:40%;display:block;margin-top:8px"></span></span></div>').join('')
       : ho.length ? ho.map(h => row(h, 'hospital', 'var(--ice-t)', `Hospital${h.emergency === 'yes' ? ' · emergency department' : ''}`)).join('') + '<p class="tiny mute" style="margin-top:8px">From OpenStreetMap. In an emergency call ' + esc(S.num) + ' instead of driving.</p>'
       : '<div class="empty small">No hospitals found within 30 km, or the map service is unreachable. Call ' + esc(S.num) + ' in an emergency.</div>';
-  else html = D().roads.length ? D().roads.slice().sort((x, y) => y.reportedAt - x.reportedAt).map(r => `<div class="prow" style="--c:${r.status === 'caution' ? 'var(--watch)' : 'var(--crit)'}"><span class="ic"><i data-lucide="${r.status === 'caution' ? 'triangle-alert' : 'octagon-x'}"></i></span><span class="pt"><b>${esc(r.label)}</b><span class="small mute">${r.status === 'caution' ? 'Caution' : 'Blocked'} · ${r.verified ? '<b style="color:var(--ok-t)">Verified</b>' : '<b style="color:var(--warn-t)">Unverified report</b>'} · ${ago(r.reportedAt)}</span></span></div>`).join('') : '<div class="empty small">No road reports yet.</div>';
+  else html = D().roads.length ? D().roads.slice().sort((x, y) => y.reportedAt - x.reportedAt).map(r => `<div class="prow" style="--c:${rd(r)[4]}"><span class="ic"><i data-lucide="${rd(r)[2]}"></i></span><span class="pt"><b>${esc(r.label)}</b><span class="small mute">${rd(r)[0]} · ${r.verified ? '<b style="color:var(--ok-t)">Verified</b>' : '<b style="color:var(--warn-t)">Unverified report</b>'} · ${ago(r.reportedAt)}</span></span></div>`).join('') : '<div class="empty small">No road reports yet.</div>';
   $('helpList').innerHTML = html;
   $('helpList').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { helpSel = b.dataset.k; renderHelp(); ic(); });
-  helpCard(sh.concat(ho).find(p => p.key === helpSel), a, mp);
+  helpCard(sh.concat(ho, pl).find(p => p.key === helpSel), a, mp);
 }
 async function helpCard(p, from, mp) {
   const card = $('helpCard');
@@ -471,10 +476,15 @@ $('asstEx').onclick = () => { $('asstIn').value = EX[exI++ % EX.length]; runAssi
 $('asstGo').onclick = runAssistant;
 const P2TYPE = { unresponsive: 'unresponsive', co: 'co', chest: 'chest', hypothermia: 'hypothermia', frostbite: 'frostbite', trench: 'medical', vehicle: 'vehicle', outage: 'noheat' };
 const P2GUIDE = { unresponsive: 'hypothermia', co: 'co', chest: 'chest', hypothermia: 'hypothermia', frostbite: 'frostbite', trench: 'trench', vehicle: 'vehicle', outage: 'outage' };
+let asstT = 0;
+$('asstIn').addEventListener('input', () => { clearTimeout(asstT); asstT = setTimeout(() => { const t = $('asstIn').value.trim(); if (t.length > 10 && HS.assistant(t).protocols.length) runAssistant(); }, 450); });
 function runAssistant() {
   const text = $('asstIn').value.trim(); if (!text) { toast('Describe what is happening first'); return; }
+  $('asstLive') && ($('asstLive').innerHTML = '');
   const r = HS.assistant(text), top = r.protocols[0];
-  if (!top) { $('asstOut').innerHTML = `<div class="ans"><b>I couldn't match this to one of the guides.</b><p class="small" style="margin:6px 0 0">If anyone is in danger, call <a href="tel:${esc(S.num)}">${esc(S.num)}</a>. Otherwise, browse the guides below or press SOS on the home screen.</p></div>`; return; }
+  if (!top) { const picks = [['Shivering, confused or very cold', 'hypothermia'], ['Numb, white or hard skin', 'frostbite'], ['Stuck in a car in snow', 'vehicle'], ['Power or heating is off', 'outage'], ['Headache, dizzy, gas or generator', 'co'], ['Chest pain or hard to breathe', 'chest'], ['Not responding or not breathing', 'unresponsive']];
+    $('asstOut').innerHTML = `<div class="ans"><b>Tell me a little more, or pick what fits best:</b><div class="asst-picks">${picks.map(([l, k]) => `<button type="button" class="ci-l" data-pk="${k}">${esc(l)}</button>`).join('')}</div><p class="small mute" style="margin:10px 0 0">Useful words: who it is (child, older person), what you see (shivering, numb, confused), and where (outside, in a car, at home without heat). If anyone is in danger, call <a href="tel:${esc(S.num)}">${esc(S.num)}</a> now.</p></div>`;
+    $('asstOut').querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const g = GUIDES.find(x => x.id === P2GUIDE[b.dataset.pk]); if (!g) return; $('asstIn').value = ($('asstIn').value.trim() + ' ' + b.textContent.toLowerCase()).trim(); runAssistant(); }); return; }
   const g = GUIDES.find(x => x.id === P2GUIDE[top]);
   const others = r.protocols.slice(1).map(k => GUIDES.find(x => x.id === P2GUIDE[k])).filter(Boolean);
   $('asstOut').innerHTML = (r.callNow ? `<div class="callbar"><i data-lucide="phone"></i><span>Call <a href="tel:${esc(S.num)}">${esc(S.num)}</a> now.${r.redFlags.length ? ' Danger signs in what you wrote: ' + esc(r.redLabels.join(', ')) + '.' : ' This can be life-threatening.'}</span></div>` : '') +
@@ -507,16 +517,38 @@ const CF = [['cName', 'Name'], ['cAddr', 'Address'], ['cBlood', 'Blood type'], [
 CF.forEach(([id]) => { $(id).value = S.card[id] || ''; $(id).addEventListener('input', () => { S.card[id] = $(id).value; Store.saveSettings(); renderCard(); }); });
 $('cardForm').addEventListener('submit', e => e.preventDefault());
 function renderCard() {
-  $('idCard').innerHTML = `<div class="row between"><b style="font-family:var(--serif);font-size:22px;font-weight:500">Emergency information</b><span class="pill" style="background:var(--red);color:#fff;border:0">Call ${esc(S.num)}</span></div><dl>${CF.map(([id, l]) => `<dt>${l}</dt><dd>${esc(S.card[id]) || '<span style="opacity:.55">not filled in</span>'}</dd>`).join('')}</dl><button type="button" class="ghost sm" id="cardCopy" style="justify-self:start"><i data-lucide="copy"></i>Copy card text</button>`;
-  $('cardCopy').onclick = () => copyText('EMERGENCY INFO\n' + CF.map(([id, l]) => `${l}: ${S.card[id] || '-'}`).join('\n') + '\nEmergency number: ' + S.num);
+  renderFamily(); const famRow = (S.family || []).length ? `<dt>Family</dt><dd>${S.family.map(m => esc(m.name) + (m.age ? ' (' + esc(m.age) + ')' : '') + (m.cond && m.cond !== 'Normal' ? ' · <b style="color:#F2B36B">' + esc(m.cond) + '</b>' : '')).join('<br>')}</dd>` : '';
+  $('idCard').innerHTML = `<div class="row between"><b style="font-family:var(--serif);font-size:22px;font-weight:500">Emergency information</b><span class="pill" style="background:var(--red);color:#fff;border:0">Call ${esc(S.num)}</span></div><dl>${CF.map(([id, l]) => `<dt>${l}</dt><dd>${esc(S.card[id]) || '<span style="opacity:.55">not filled in</span>'}</dd>`).join('')}${famRow}</dl><button type="button" class="ghost sm" id="cardCopy" style="justify-self:start"><i data-lucide="copy"></i>Copy card text</button>`;
+  $('cardCopy').onclick = () => copyText('EMERGENCY INFO\n' + CF.map(([id, l]) => `${l}: ${S.card[id] || '-'}`).join('\n') + ((S.family || []).length ? '\nFamily: ' + S.family.map(m => `${m.name}${m.age ? ', ' + m.age : ''}${m.cond && m.cond !== 'Normal' ? ', ' + m.cond : ''}${m.notes ? ' (' + m.notes + ')' : ''}`).join('; ') : '') + '\nEmergency number: ' + S.num);
 }
-let ci = '';
-document.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => {
-  const when = clock(Date.now()), where = S.card.cAddr || area().name;
-  ci = b.dataset.ci === 'ok' ? `I'm safe and warm. ${where}, ${when}. I'll check in again in 4 hours.` : `I NEED HELP. ${where}, ${when}. Please call me, and call ${S.num} if you can't reach me.`;
-  $('ciMsg').textContent = ci; $('ciSms').href = 'sms:?&body=' + encodeURIComponent(ci);
-});
-$('ciCopy').onclick = () => ci ? copyText(ci) : toast('Pick a message first');
+let ci = '', ciKind = '';
+function ciWrite() {
+  if (!ciKind) return; const when = clock(Date.now()), a = area(), where = S.card.cAddr || a.name, map = `https://maps.google.com/?q=${a.lat},${a.lon}`, nx = $('ciNext').value;
+  const fam = (S.family || []).length ? ` With me: ${(S.family || []).map(m => m.name + (m.cond && m.cond !== 'Normal' ? ' (' + m.cond.toLowerCase() + ')' : '')).join(', ')}.` : '';
+  ci = { ok: `I'm safe and warm. ${where}, ${when}.${fam} Next check-in in ${nx} hours.`, power: `Power is out here but I'm OK. ${where}, ${when}.${fam} Keeping warm in one room. Next check-in in ${nx} hours.`, leave: `I'm leaving home for a warming shelter. ${where}, ${when}.${fam} I'll message when I arrive.`, help: `I NEED HELP. ${where}, ${when}.${fam} Please call me, and call ${S.num} if you can't reach me.` }[ciKind] + ` Location: ${map}`;
+  $('ciMsg').textContent = ci; $('ciSms').href = 'sms:?&body=' + encodeURIComponent(ci); $('ciWa').href = 'https://wa.me/?text=' + encodeURIComponent(ci);
+  const ph = (S.card.cCon || '').match(/\+?\d[\d\s-]{6,}\d/); $('ciCall').hidden = !ph; if (ph) { $('ciCall').href = 'tel:' + ph[0].replace(/[\s-]/g, ''); $('ciCall').querySelector('span').textContent = 'Call ' + (S.card.cCon.split(/[,\d+]/)[0].trim() || 'contact'); }
+}
+document.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => { ciKind = b.dataset.ci; document.querySelectorAll('[data-ci]').forEach(x => x.setAttribute('aria-pressed', x === b)); ciWrite(); });
+$('ciNext').onchange = ciWrite;
+$('ciCopy').onclick = () => ci ? copyText(ci) : toast('Pick how you are first');
+/* family members (stored only on this device) */
+const CONDS = ['Normal', 'Older adult', 'Baby or young child', 'Pregnant', 'Medical equipment', 'Needs medicine', 'Mobility needs', 'Disability'];
+function renderFamily() {
+  const L = S.family || [];
+  $('famList').innerHTML = L.length ? L.map((m, k) => `<div class="fam-r"><span class="fam-a">${m.photo ? `<img src="${m.photo}" alt="">` : esc((m.name || '?').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase())}</span><div class="fam-t"><b>${esc(m.name)}</b><span class="small mute">${m.age ? esc(m.age) + ' yrs' : ''}${m.rel ? (m.age ? ' · ' : '') + esc(m.rel) : ''}</span></div><span class="fam-c${m.cond && m.cond !== 'Normal' ? ' care' : ''}">${esc(m.cond || 'Normal')}</span><button type="button" class="ghost sm" data-fe="${k}" aria-label="Edit ${esc(m.name)}"><i data-lucide="pencil"></i></button></div>`).join('') : '<div class="empty small">No family members yet.</div>';
+  $('famList').querySelectorAll('[data-fe]').forEach(b => b.onclick = () => famDialog(+b.dataset.fe)); ic();
+}
+function famDialog(k) {
+  const m = k != null ? S.family[k] : {};
+  formDialog(k != null ? 'Edit family member' : 'Add a family member', `<div class="fam-ph"><span class="fam-a big" id="famPrev">${m.photo ? `<img src="${m.photo}" alt="">` : '<i data-lucide="camera"></i>'}</span><label class="ghost sm" style="cursor:pointer">Add a photo (optional)<input type="file" accept="image/*" id="famFile" hidden></label><input type="hidden" name="photo" id="famPhoto" value="${m.photo || ''}"></div>
+    <label>Name <input name="name" required maxlength="40" value="${esc(m.name || '')}"></label><div class="grid g4"><label>Age <input name="age" type="number" min="0" max="120" value="${esc(m.age || '')}"></label><label>Relation <input name="rel" maxlength="24" placeholder="e.g. Mother" value="${esc(m.rel || '')}"></label></div>
+    <label>Condition <select name="cond">${CONDS.map(c => `<option${(m.cond || 'Normal') === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label><label>Notes for responders <input name="notes" maxlength="120" placeholder="e.g. Insulin in the fridge, hard of hearing" value="${esc(m.notes || '')}"></label>${k != null ? '<button type="button" class="ghost sm" id="famDel" style="color:var(--crit)">Remove</button>' : ''}`,
+    f => { S.family = S.family || []; const v = { name: f.name, age: f.age, rel: f.rel, cond: f.cond, notes: f.notes, photo: f.photo }; if (k != null) S.family[k] = v; else S.family.push(v); Store.saveSettings(); renderFamily(); renderCard(); toast('Saved'); });
+  $('famFile').onchange = e => { const file = e.target.files[0]; if (!file) return; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'), z = 160, r = Math.max(z / im.width, z / im.height); c.width = c.height = z; c.getContext('2d').drawImage(im, (z - im.width * r) / 2, (z - im.height * r) / 2, im.width * r, im.height * r); const url = c.toDataURL('image/jpeg', .8); $('famPhoto').value = url; $('famPrev').innerHTML = `<img src="${url}" alt="">`; URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(file); };
+  if ($('famDel')) $('famDel').onclick = () => { S.family.splice(k, 1); Store.saveSettings(); $('formDlg').close(); renderFamily(); renderCard(); };
+}
+$('famAdd').onclick = () => famDialog(null);
 
 /* =========================================================
    COMMUNITY
@@ -553,13 +585,14 @@ function renderCom() {
   const r = risk(), zones = HS.zoneRisk(hs, db.roads, r.wcMin);
   $('zones').innerHTML = zones.length ? zones.map(z => { const c = z.score >= 60 ? 'var(--crit)' : z.score >= 40 ? 'var(--warn)' : z.score >= 25 ? 'var(--watch)' : 'var(--ok)';
     return `<div class="zone" style="--c:${c}"><div><b>${esc(z.zone)}</b> <span class="small mute">${z.homes} homes · ${z.people} people · ${z.vulnerableHomes} vulnerable</span><div class="bars"><div>Weather exposure<em><i style="width:${z.exposure * 100}%"></i></em></div><div>Vulnerability<em><i style="width:${z.vulnerability * 100}%"></i></em></div><div>Road access<em><i style="width:${z.access * 100}%"></i></em></div></div></div><div class="sc">${z.score}</div></div>`; }).join('') + '<p class="tiny mute" style="margin:8px 0 0">Same weather everywhere here, so the difference is people and roads. That\'s where to send help first.</p>' : '<div class="empty small">Add households with a zone to see this.</div>';
-  const mp = getMap('comMap', { three: false, cooperative: true });
+  const mp = getMap('comMap', { three: true, cooperative: true });
   if (mp) {
     if (!mp.ctl) { mp.ctl = 1; mp.controls($('comCtrl')); mp.basemaps($('comBases')); }
     mp.setGeo('vuln', HMap.fc(hs.map(h => HMap.pt(h.lon, h.lat, { w: Math.max(.08, HS.householdVulnerability(h)) * Math.min(3, h.people) / 1.5, st: STHEX[h.status], label: h.label }))), [
       { id: 'vuln-heat', type: 'heatmap', maxzoom: 17, paint: { 'heatmap-weight': ['get', 'w'], 'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 10, 1.4, 15, 3], 'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 10, 30, 13, 70, 16, 120], 'heatmap-opacity': .85,
         'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(181,207,217,0)', .15, 'rgba(181,207,217,.35)', .4, 'rgba(217,163,94,.55)', .7, 'rgba(210,110,60,.75)', 1, 'rgba(192,69,59,.9)'] } },
-      { id: 'vuln-dots', type: 'circle', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 7], 'circle-color': ['get', 'st'], 'circle-stroke-color': '#FBFAF6', 'circle-stroke-width': 1.6 } }]);
+    ]);
+    mp.setMarkers('homes', hs.map(h => MK.home(h)));
     mp.setMarkers('zones', zones.map(z => ({ lat: z.lat, lon: z.lon, cls: 'mk-zone', color: z.score >= 60 ? '#C0453B' : z.score >= 40 ? '#C47432' : '#B08A2E', html: `<b>${z.score}</b><span>${esc(z.zone)}</span>`, title: z.zone + ' risk score ' + z.score })));
     mp.setMarkers('roads', db.roads.map(MK.road));
     fit(mp, hs.length ? hs : [area()], { padding: 60 });
@@ -687,7 +720,7 @@ function renderNews() {
 let selInc = null;
 const tri = i => Object.assign(HS.triage(i, { wcNow: wcNow() }), { esc: null });
 function opsList() { return D().incidents.map(i => { const t = HS.triage(i, { wcNow: wcNow() }); i.band = t.band; return { i, t, e: HS.escalation(i, Date.now()) }; }); }
-const opsLayers = { inc: true, teams: true, shelters: true, hosp: true, roads: true, heat: false, route: true };
+const opsLayers = { inc: true, homes: true, teams: true, shelters: true, hosp: true, roads: true, heat: false, route: true };
 let opsQ = '';
 $('opsSearch').addEventListener('input', () => { opsQ = $('opsSearch').value.toLowerCase(); renderOps(); ic(); });
 document.querySelectorAll('#opsChips button').forEach(b => b.onclick = () => { $('opsFilter').value = b.dataset.f; document.querySelectorAll('#opsChips button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderOps(); ic(); });
@@ -729,12 +762,13 @@ function renderOps() {
     $('lyrBtn').onclick = () => { const o = $('opsLayers').classList.toggle('open'); $('lyrBtn').setAttribute('aria-expanded', o); };
     document.querySelectorAll('.cmd [data-fold]').forEach(b => b.onclick = () => { const k = b.dataset.fold, cmd = b.closest('.cmd'), on = cmd.classList.toggle('fold-' + k);
       cmd.querySelectorAll(`[data-fold="${k}"]`).forEach(x => x.setAttribute('aria-expanded', !on)); setTimeout(() => mp.resize(), 320); });
-    const L = [['inc', 'Incidents'], ['teams', 'Rescue teams'], ['shelters', 'Shelters'], ['hosp', 'Hospitals'], ['roads', 'Road reports'], ['heat', 'Vulnerability heat'], ['route', 'Routes']];
+    const L = [['inc', 'Incidents'], ['homes', 'Households'], ['teams', 'Rescue teams'], ['shelters', 'Shelters'], ['hosp', 'Hospitals'], ['roads', 'Road reports'], ['heat', 'Vulnerability heat'], ['route', 'Routes']];
     $('opsLyr').innerHTML = L.map(([k, l]) => `<label class="tg"><input type="checkbox" data-l="${k}" ${opsLayers[k] ? 'checked' : ''}><span>${l}</span></label>`).join('');
     $('opsLyr').addEventListener('change', e => { const k = e.target.dataset.l; opsLayers[k] = e.target.checked; if (k === 'heat') mp.setVisible('oheat', opsLayers.heat); else if (k === 'route') { if (!opsLayers.route) mp.clearGeo('oroute'); else renderOps(); } else mp.showGroup(k, opsLayers[k]); });
   }
   const sel = id => () => selectInc(id, false);
   mp.setMarkers('inc', open.map(({ i, t }) => MK.incident(i, t, i.id === selInc, sel(i.id))).sort((a, b) => a.lat < b.lat ? 1 : -1));
+  mp.setMarkers('homes', D().households.map(h => MK.home(h))); mp.showGroup && mp.showGroup('homes', opsLayers.homes);
   mp.setMarkers('teams', D().teams.map(t => Object.assign(MK.team(t), { popup: `<b>${esc(t.name)}</b><br>${t.available ? 'Available' : 'Busy'}` })));
   mp.setMarkers('shelters', D().shelters.map(s => Object.assign(MK.shelter(s), { popup: `<b>${esc(s.name)}</b><br>${s.open ? Math.max(0, s.capacity - s.occupancy) + ' of ' + s.capacity + ' spaces free' : 'Closed'}<br><span class="mute">Verified ${ago(s.verifiedAt)}</span>` })));
   mp.setMarkers('hosp', WX.hospitals.slice(0, 15).map(h => Object.assign(MK.hospital(h), { popup: `<b>${esc(h.name)}</b><br>Hospital (OpenStreetMap)` })));
@@ -787,15 +821,19 @@ function renderRoads() {
     mp.setMarkers('roads', D().roads.map(MK.road));
     mp.setMarkers('inc', D().incidents.filter(i => i.status !== 'resolved').map(i => ({ lat: i.lat, lon: i.lon, cls: 'mk-dot', color: BANDHEX[HS.triage(i, { wcNow: wcNow() }).band], title: HS.INCIDENT_TYPES[i.type].label })));
     fit(mp, D().roads.length ? D().roads : [area()], { padding: 70 });
-    if (!mp.clickBound) { mp.clickBound = true; mp.map.on('click', ev => { const zones = [...new Set(D().households.map(h => h.zone))]; formDialog('New road report', `<label>Description <input name="label" required maxlength="80" placeholder="e.g. County Rd 4, drifts across both lanes"></label><div class="grid g4"><label>Status <select name="status"><option value="blocked">Blocked</option><option value="caution">Caution</option></select></label><label>Zone <select name="zone"><option value="">None</option>${zones.map(z => `<option>${esc(z)}</option>`).join('')}</select></label></div><label class="ck"><input type="checkbox" name="verified"> Verified by a team or road authority</label>`, f => { D().roads.push({ id: Store.uid(), label: f.label, status: f.status, zone: f.zone, verified: f.verified, reportedAt: Date.now(), lat: ev.lngLat.lat, lon: ev.lngLat.lng }); Store.commit(); }); }); }
+    if (!mp.clickBound) { mp.clickBound = true; mp.map.on('click', ev => { const zones = [...new Set(D().households.map(h => h.zone).concat(D().roads.map(r => r.zone)).filter(Boolean))], nh = D().households.map(h => ({ h, d: HS.km({ lat: ev.lngLat.lat, lon: ev.lngLat.lng }, h) })).sort((x, y) => x.d - y.d)[0], nearZone = nh && nh.d < 3 ? nh.h.zone : ''; formDialog('New road report', `<label>What's on the road? <input name="label" required maxlength="80" placeholder="e.g. NH21 near the bridge, snow drifts across both lanes"></label>
+      <div class="rd-st"><span class="small b">Road status</span><div class="rd-opts">${[['clear', 'Clear', 'Open and safe to drive', 'circle-check'], ['caution', 'Caution', 'Icy, slow or one lane', 'triangle-alert'], ['blocked', 'Blocked', 'Closed, impassable', 'octagon-x']].map(([v, l, d, ico], k) => `<label class="rd-o rd-${v}"><input type="radio" name="status" value="${v}"${k === 2 ? ' checked' : ''}><i data-lucide="${ico}"></i><b>${l}</b><span>${d}</span></label>`).join('')}</div></div>
+      <label>Area or zone <input name="zone" list="rdZones" maxlength="40" placeholder="${esc(nearZone || 'e.g. North Ridge, Ward 4, Old Town')}" value="${esc(nearZone || '')}"><datalist id="rdZones">${zones.map(z => `<option value="${esc(z)}">`).join('')}</datalist></label><p class="tiny mute" style="margin:-4px 0 6px">Pick a known zone or type a new one. Filled in from the nearest household when there is one.</p>
+      <label class="ck"><input type="checkbox" name="verified"> Seen by a rescue team or road authority (verified)</label>`, f => { D().roads.push({ id: Store.uid(), label: f.label, status: f.status || 'blocked', zone: f.zone, verified: f.verified, reportedAt: Date.now(), lat: ev.lngLat.lat, lon: ev.lngLat.lng }); Store.commit(); toast('Road report added'); }); }); }
   }
-  $('roadList').innerHTML = D().roads.length ? D().roads.slice().sort((a, b) => a.verified - b.verified || b.reportedAt - a.reportedAt).map(r => `<div class="place" style="--c:${r.status === 'caution' ? 'var(--watch)' : 'var(--crit)'}"><span class="ic"><i data-lucide="${r.status === 'caution' ? 'triangle-alert' : 'octagon-x'}"></i></span><div><b>${esc(r.label)}</b><div class="small mute">${r.status === 'caution' ? 'Caution' : 'Blocked'} · ${r.zone ? esc(r.zone) + ' · ' : ''}${ago(r.reportedAt)}</div></div><div class="row" style="gap:6px">${r.verified ? '<span class="pill chip-c st-safe">Verified</span>' : `<button type="button" class="sm" data-vr="${r.id}">Verify</button>`}<button type="button" class="ghost sm" data-cr="${r.id}">Cleared</button></div></div>`).join('') : '<div class="empty small">No reports. Click the map to add one.</div>';
+  $('roadList').innerHTML = D().roads.length ? D().roads.slice().sort((a, b) => a.verified - b.verified || b.reportedAt - a.reportedAt).map(r => `<div class="place" style="--c:${rd(r)[4]}"><span class="ic"><i data-lucide="${rd(r)[2]}"></i></span><div><b>${esc(r.label)}</b><div class="small mute">${rd(r)[0]} · ${r.zone ? esc(r.zone) + ' · ' : ''}${ago(r.reportedAt)}</div></div><div class="row" style="gap:6px">${r.verified ? '<span class="pill chip-c st-safe">Verified</span>' : `<button type="button" class="sm" data-vr="${r.id}">Verify</button>`}<button type="button" class="ghost sm" data-cr="${r.id}">Cleared</button></div></div>`).join('') : '<div class="empty small">No reports. Click the map to add one.</div>';
   $('roadList').querySelectorAll('[data-vr]').forEach(b => b.onclick = () => { D().roads.find(r => r.id === b.dataset.vr).verified = true; Store.commit(); toast('Verified'); });
   $('roadList').querySelectorAll('[data-cr]').forEach(b => b.onclick = () => { D().roads = D().roads.filter(r => r.id !== b.dataset.cr); Store.commit(); toast('Marked cleared'); });
 }
 
 /* ---------- Planning ---------- */
 ['alItem', 'alQty'].forEach(id => $(id).addEventListener('input', renderPlan));
+let planEx = false;
 function renderPlan() {
   const db = D(), item = $('alItem').value, qty = Math.max(0, +$('alQty').value || 0);
   const zones = {};
@@ -805,9 +843,11 @@ function renderPlan() {
     zones[h.zone] = (zones[h.zone] || 0) + need;
   });
   db.incidents.filter(i => i.status !== 'resolved' && i.items && i.items[item]).forEach(i => { const h = db.households.find(x => x.label === i.locLabel); const z = h ? h.zone : 'Other requests'; zones[z] = (zones[z] || 0) + i.items[item]; });
-  const needs = Object.entries(zones).map(([id, n]) => ({ id, need: Math.round(n) })).filter(n => n.need > 0).sort((a, b) => b.need - a.need);
+  let needs = Object.entries(zones).map(([id, n]) => ({ id, need: Math.round(n) })).filter(n => n.need > 0).sort((a, b) => b.need - a.need);
+  const example = !needs.length && planEx; if (example) needs = [{ id: 'North Ridge (example)', need: { blankets: 64, heaters: 9, food: 22, water: 66 }[item] }, { id: 'River Flats (example)', need: { blankets: 41, heaters: 5, food: 12, water: 36 }[item] }, { id: 'Old Town (example)', need: { blankets: 23, heaters: 2, food: 6, water: 18 }[item] }];
   const res = HS.allocate(qty, needs), total = needs.reduce((s, n) => s + n.need, 0);
-  $('allocOut').innerHTML = needs.length ? `<p class="small"><b>Total need: ${total}</b> · available: ${qty}${qty < total ? ` · <span style="color:var(--crit)">short by ${total - qty}</span>` : ' · enough for everyone'}</p>` + res.map(r => `<div class="alloc"><div><b>${esc(r.id)}</b><div class="bar" style="margin-top:6px"><i style="width:${r.give / Math.max(...needs.map(n => n.need)) * 100}%;background:var(--ok)"></i><i style="width:${(r.need - r.give) / Math.max(...needs.map(n => n.need)) * 100}%;background:repeating-linear-gradient(45deg,var(--crit) 0 4px,transparent 4px 8px);opacity:.6"></i></div></div><div style="text-align:right"><b style="font-family:var(--num);font-size:24px">${r.give}</b><div class="tiny mute">of ${r.need} needed</div></div></div>`).join('') + '<p class="tiny mute" style="margin-top:8px">Proportional to need (largest-remainder rounding), so no zone is left with nothing. Striped = unmet need.</p>' : '<div class="empty small">No need recorded for this item. Add households or requests.</div>';
+  $('allocOut').innerHTML = (example ? '<div class="plan-ex small">Example numbers, to show how it works. Add households to plan for real.</div>' : '') + (needs.length ? `<p class="small"><b>Total need: ${total}</b> · available: ${qty}${qty < total ? ` · <span style="color:var(--crit)">short by ${total - qty}</span>` : ' · enough for everyone'}</p>` + res.map(r => `<div class="alloc"><div><b>${esc(r.id)}</b><div class="bar" style="margin-top:6px"><i style="width:${r.give / Math.max(...needs.map(n => n.need)) * 100}%;background:var(--ok)"></i><i style="width:${(r.need - r.give) / Math.max(...needs.map(n => n.need)) * 100}%;background:repeating-linear-gradient(45deg,var(--crit) 0 4px,transparent 4px 8px);opacity:.6"></i></div></div><div style="text-align:right"><b style="font-family:var(--num);font-size:24px">${r.give}</b><div class="tiny mute">of ${r.need} needed</div></div></div>`).join('') + '<p class="tiny mute" style="margin-top:8px">Proportional to need (largest-remainder rounding), so no zone is left with nothing. Striped = unmet need.</p>' : `<div class="empty small">No one in your community needs this yet: needs come from the households and supply requests your coordinators add.<div class="row" style="justify-content:center;gap:8px;margin-top:10px"><a class="ci-l" href="#com-homes">Add households</a><button type="button" class="ci-l" id="planExBtn">Show me with example numbers</button></div></div>`);
+  if ($('planExBtn')) $('planExBtn').onclick = () => { planEx = true; renderPlan(); };
   $('opsOutlook').innerHTML = outlookHtml(outlook());
   $('teamList').innerHTML = db.teams.map(t => `<div class="team"><i data-lucide="${t.kind === 'medical' ? 'ambulance' : t.kind === 'plow' ? 'truck' : 'shield'}"></i><div><b>${esc(t.name)}</b><div class="small mute">${db.incidents.filter(i => i.assignee && i.assignee.id === t.id && i.status !== 'resolved').map(i => HS.INCIDENT_TYPES[i.type].label).join(', ') || 'No active task'}</div></div><button type="button" class="sm ${t.available ? 'ok' : 'soft'}" data-ta="${t.id}">${t.available ? 'Available' : 'Busy'}</button></div>`).join('') || '<div class="empty small">No teams.</div>';
   $('teamList').querySelectorAll('[data-ta]').forEach(b => b.onclick = () => { const t = db.teams.find(x => x.id === b.dataset.ta); t.available = !t.available; Store.commit(); });

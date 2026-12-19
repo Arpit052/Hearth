@@ -227,12 +227,12 @@
   // Patterns match at the start of a word, so "car" does not match "scared".
   const PROTOCOL_KEYWORDS = {
     unresponsive: ['unconscious', 'not breathing', "isn'?t breathing", 'stopped breathing', 'not respond', 'unresponsive', 'passed out', 'collapsed', 'no pulse', "won'?t wake", 'can(no|\')?t wake'],
-    co: ['carbon monoxide', 'co alarm', 'co detector', 'generator', 'gas smell', 'smell(s|ing)? (of )?gas', 'charcoal', 'fumes', 'grill inside', 'everyone (is |feels )?(dizzy|sick)', 'whole family (is )?sick'],
+    co: ['carbon monoxide', 'headache', 'dizzy', 'nause', 'vomit', 'heater (in|inside) (the )?(room|bedroom)', 'co alarm', 'co detector', 'generator', 'gas smell', 'smell(s|ing)? (of )?gas', 'charcoal', 'fumes', 'grill inside', 'everyone (is |feels )?(dizzy|sick)', 'whole family (is )?sick'],
     chest: ['chest pain', 'chest pressure', 'heart attack', 'shovel', "can'?t breathe", 'cannot breathe', 'short(ness)? of breath', 'asthma', 'inhaler', 'wheez', 'copd'],
-    hypothermia: ['shiver', 'hypotherm', 'slurr', 'unclear', 'not making sense', 'confus', 'drowsy', 'sleepy', 'very cold', 'freezing', 'fumbl', 'mumbl', 'stumbl', 'bright red', 'cold for (a )?long'],
-    frostbite: ['frostbit', 'numb(?!er)', 'white skin', 'waxy', 'gr[ae]y(ish)? skin', 'yellow(ish)? skin', '(fingers?|toes?|skin) (feel |feels |are |is )?(hard|firm)', "can'?t feel", 'cannot feel'],
+    hypothermia: ['shiver', 'shaking', 'teeth chatter', 'blue lips', 'cold (and|&) (wet|confused|sleepy)', 'body (is |feels )?cold', 'hypotherm', 'slurr', 'unclear', 'not making sense', 'confus', 'drowsy', 'sleepy', 'very cold', 'freezing', 'fumbl', 'mumbl', 'stumbl', 'bright red', 'cold for (a )?long'],
+    frostbite: ['frostbit', 'tingl', 'blister', 'black (fingers?|toes?|skin)', 'pins and needles', 'numb(?!er)', 'white skin', 'waxy', 'gr[ae]y(ish)? skin', 'yellow(ish)? skin', '(fingers?|toes?|skin) (feel |feels |are |is )?(hard|firm)', "can'?t feel", 'cannot feel'],
     trench: ['trench foot', 'wet (feet|socks|boots|shoes)', '(feet|socks|boots) (are |were )?wet', 'immersion foot', 'swollen feet'],
-    vehicle: ['car', 'stuck in (the |a |our )?(snow|car|ditch)', 'stranded', 'vehicle', 'truck', 'ditch', 'snowbank', 'highway'],
+    vehicle: ['car', 'stuck', 'snowed in', 'stuck in (the |a |our )?(snow|car|ditch)', 'stranded', 'vehicle', 'truck', 'ditch', 'snowbank', 'highway'],
     outage: ['power (is )?(out|cut|gone)', 'no power', 'no heat', 'heating (broke|stopped|failed)', 'furnace', 'blackout', 'heater (stopped|broke)', 'no electricity', 'electricity (is )?(out|gone)']
   };
   const RED_FLAGS = ['unconscious', 'not breathing', "isn'?t breathing", 'unresponsive', 'no pulse', 'chest pain', 'slurr', 'unclear', 'not making sense', 'confus', 'seizure', 'blue lips', "can'?t breathe", 'cannot breathe', 'passed out', 'collapsed', 'stopped shivering', "won'?t wake"];

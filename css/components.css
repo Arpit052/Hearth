@@ -166,3 +166,50 @@ body[data-surface=ops] .foot{background:#05111a}
 .types button{background:var(--soft);color:var(--ink);justify-content:flex-start;text-align:left;font-weight:600;font-size:14.5px;min-height:52px}
 .types button[aria-pressed=true]{background:var(--hot);color:#fff}
 .fieldset{display:grid;gap:12px;margin-top:16px}
+
+/* ---- next 3 days ---- */
+.wxd{display:grid;gap:8px;margin-top:10px}
+.wxd-r{display:grid;grid-template-columns:150px 1fr;gap:4px 16px;padding:12px 14px;border-radius:12px;background:var(--surface-2,rgba(0,0,0,.03));border-left:4px solid var(--c)}
+.wxd-d b{display:block;font-size:15px}.wxd-l{font-size:12px;font-weight:700;color:var(--c)}
+.wxd-v{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;font-size:13px;color:var(--mute)}.wxd-v b{color:var(--ink);font-size:16px}.wxd-v small{color:var(--mute)}
+.wxd-n{grid-column:2;color:var(--mute)}
+@media(max-width:560px){.wxd-r{grid-template-columns:1fr}.wxd-n{grid-column:1}}
+/* ---- safe at home timeline ---- */
+.tl{position:relative;display:flex;height:12px;border-radius:99px;background:linear-gradient(90deg,rgba(200,70,61,.25),rgba(200,70,61,.45));overflow:hidden;margin:14px 0 6px}
+.tl i{display:block;height:100%;background:linear-gradient(90deg,var(--ok),#8CC9A0);border-radius:99px}
+.tl-l{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--mute)}
+.tl-s{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 6px}.tl-s div{padding:8px 10px;border-radius:10px;background:var(--surface,#fff)}
+.tl-s b{display:block;font-size:18px}.tl-s span{font-size:11.5px;color:var(--mute)}
+/* ---- check-in ---- */
+.ci-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ci-b{display:flex!important;align-items:center;gap:8px;justify-content:flex-start;padding:10px 12px!important;border-radius:12px!important;border:1px solid var(--line)!important;background:var(--surface,#fff)!important;color:var(--ink)!important;font-weight:600;text-align:left}
+.ci-b svg{width:17px;height:17px;flex:none}.ci-b.ok-b svg{color:var(--ok)}.ci-b.help-b svg{color:var(--crit)}
+.ci-b[aria-pressed=true]{border-color:var(--ink)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 18%,transparent)}
+.ci-b.help-b[aria-pressed=true]{border-color:var(--crit)!important;background:color-mix(in srgb,var(--crit) 8%,#fff)!important}
+.ci-l{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+.ci-l svg{width:15px;height:15px}.ci-l:hover{border-color:var(--ink)}
+/* ---- family ---- */
+.fam{display:grid;gap:6px}
+.fam-r{display:grid;grid-template-columns:44px 1fr auto auto;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;background:var(--surface-2,rgba(0,0,0,.03))}
+.fam-a{width:44px;height:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#E9A857,#C47432);color:#fff;font-weight:800;font-size:15px;flex:none}
+.fam-a img{width:100%;height:100%;object-fit:cover}.fam-a.big{width:72px;height:72px;background:var(--surface-2,#eee);color:var(--mute)}
+.fam-t b{display:block;font-size:14.5px}
+.fam-c{font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:99px;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.fam-c.care{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.fam-ph{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+/* ---- community intro ---- */
+.com-intro{display:grid;grid-template-columns:1.1fr 1.2fr;gap:10px 28px;margin-top:16px;padding:16px 18px;border-radius:16px;background:var(--surface,#fff);border:1px solid var(--line)}
+.com-intro ol{margin:0;padding-left:18px;display:grid;gap:4px}.com-intro>.row{grid-column:1/-1}
+@media(max-width:800px){.com-intro{grid-template-columns:1fr}}
+/* ---- assistant picks ---- */
+.asst-picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+/* ---- road report status picker ---- */
+.rd-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.rd-o{display:flex!important;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);cursor:pointer;margin:0!important}
+.rd-o input{position:absolute;opacity:0;pointer-events:none}.rd-o svg{width:18px;height:18px}.rd-o b{font-size:14px}.rd-o span{font-size:11.5px;color:var(--mute)}
+.rd-clear svg{color:#4E9A6A}.rd-caution svg{color:#C9A43A}.rd-blocked svg{color:#C8463D}
+.rd-o:has(input:checked){border-color:currentColor;box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 14%,transparent)}
+.rd-clear:has(input:checked){background:rgba(78,154,106,.1)}.rd-caution:has(input:checked){background:rgba(201,164,58,.12)}.rd-blocked:has(input:checked){background:rgba(200,70,61,.1)}
+/* ---- planning ---- */
+.plan-steps{margin:6px 0 12px;padding-left:18px;display:grid;gap:3px;color:var(--mute)}
+.plan-ex{padding:8px 12px;border-radius:10px;background:rgba(233,168,87,.14);color:#9A5A1C;margin-bottom:8px}
+.ci-l[hidden]{display:none!important}
