@@ -39,17 +39,20 @@ const deg = f => H.T(f).replace(/[FC]$/, '');
 // Warnings like a weather app's: official alerts first, then what the forecast says is coming in the next 48 hours.
 function warnings() {
   const out = [], hrs = H.WX.hours.slice(0, 48);
-  const when = t => { const d = new Date(t), today = new Date().getDate() === d.getDate(); return (today ? 'today ' : d.toLocaleDateString(undefined, { weekday: 'short' }) + ' ') + d.toLocaleTimeString(undefined, { hour: 'numeric' }); };
-  (H.WX.alerts || []).slice(0, 2).forEach(a => out.push({ lvl: a.severity === 'Extreme' || a.severity === 'Severe' ? 'hi' : 'mid', text: a.event, sub: 'Official alert · ' + (H.WX.alertsSource || '') }));
+  const hh = d => d.toLocaleTimeString(undefined, { hour: 'numeric' }).replace(/\s?([AP])M/i, (m, x) => ' ' + x.toLowerCase() + 'm');
+  const when = t => { const d = new Date(t), n = new Date(), tm = new Date(n); tm.setDate(n.getDate() + 1);
+    const day = d.toDateString() === n.toDateString() ? (d.getHours() >= 18 ? 'Tonight' : 'Today') : d.toDateString() === tm.toDateString() ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long' });
+    return t <= Date.now() + 36e5 ? 'Starting now' : `${day} from ${hh(d)}`; };
+  (H.WX.alerts || []).slice(0, 2).forEach(a => out.push({ lvl: a.severity === 'Extreme' || a.severity === 'Severe' ? 'hi' : 'mid', tag: 'Official', text: a.event, when: 'Official alert · ' + (H.WX.alertsSource || 'weather service'), adv: 'Follow instructions from local authorities.' }));
   const first = f => hrs.find(f);
-  const th = first(h => h.code >= 95); if (th) out.push({ lvl: 'hi', text: 'Thunderstorm expected', sub: 'From around ' + when(th.t) });
-  const fz = first(h => [56, 57, 66, 67].includes(h.code)); if (fz) out.push({ lvl: 'hi', text: 'Freezing rain expected', sub: 'Roads and steps turn to ice · ' + when(fz.t) });
-  const sn24 = H.WX.hours.slice(0, 24).reduce((a, h) => a + (h.snow || 0), 0); if (sn24 >= 2) out.push({ lvl: sn24 >= 6 ? 'hi' : 'mid', text: 'Heavy snow expected', sub: `${H.SN(sn24)} in the next 24 hours` });
-  const hr = first(h => h.code === 65 || h.code === 82); if (hr && !th) out.push({ lvl: 'mid', text: 'Heavy rain expected', sub: 'From around ' + when(hr.t) });
-  const gust = hrs.reduce((m, h) => Math.max(m, h.gust || 0), 0); if (gust >= 40) out.push({ lvl: gust >= 55 ? 'hi' : 'mid', text: 'Strong winds expected', sub: 'Gusts up to ' + H.W(gust) });
-  const cold = hrs.reduce((m, h) => Math.min(m, H.HS.windChill(h.temp, h.wind)), 99); if (cold <= -20) out.push({ lvl: cold <= -35 ? 'hi' : 'mid', text: 'Dangerous cold expected', sub: 'Feels like ' + H.T(cold) + ' · cover all skin' });
-  const fg = first(h => h.code === 45 || h.code === 48); if (fg && out.length < 3) out.push({ lvl: 'lo', text: 'Fog expected', sub: 'Low visibility · ' + when(fg.t) });
-  return out.slice(0, 2);
+  const th = first(h => h.code >= 95); if (th) out.push({ lvl: 'hi', text: 'Thunderstorm expected', when: when(th.t), adv: 'Lightning and heavy bursts of rain. Stay indoors, away from open ground and trees.' });
+  const fz = first(h => [56, 57, 66, 67].includes(h.code)); if (fz) out.push({ lvl: 'hi', text: 'Freezing rain expected', when: when(fz.t), adv: 'Roads, steps and power lines can ice over. Avoid travel if you can.' });
+  const sn24 = H.WX.hours.slice(0, 24).reduce((a, h) => a + (h.snow || 0), 0); if (sn24 >= 2) { const fs = first(h => h.snow > 0); out.push({ lvl: sn24 >= 6 ? 'hi' : 'mid', text: 'Heavy snow', when: fs ? when(fs.t) : 'Next 24 hours', adv: `About ${H.SN(sn24)} in the next 24 hours. ${sn24 >= 6 ? 'Travel is not advised.' : 'Roads will be slow and slippery.'}` }); }
+  const hr = first(h => h.code === 65 || h.code === 82); if (hr && !th) out.push({ lvl: 'mid', text: 'Heavy rain expected', when: when(hr.t), adv: 'Flooding is possible in low areas. Never drive through standing water.' });
+  const gh = hrs.reduce((m, h) => (h.gust || 0) > (m ? m.gust : 0) ? h : m, null); if (gh && gh.gust >= 40) out.push({ lvl: gh.gust >= 55 ? 'hi' : 'mid', text: 'Strong winds', when: when(gh.t), adv: `Gusts up to ${H.W(gh.gust)}. Secure loose objects; power cuts are possible.` });
+  const ch = hrs.reduce((m, h) => { const v = H.HS.windChill(h.temp, h.wind); return !m || v < m.v ? { v, t: h.t } : m; }, null); if (ch && ch.v <= -20) out.push({ lvl: ch.v <= -35 ? 'hi' : 'mid', text: 'Dangerous cold', when: when(ch.t), adv: `Feels like ${H.T(ch.v)}. Bare skin can get frostbite fast. Cover up and keep heating on.` });
+  const fg = first(h => h.code === 45 || h.code === 48); if (fg) out.push({ lvl: 'lo', text: 'Fog expected', when: when(fg.t), adv: 'Visibility may drop sharply. Drive slowly with low beams.' });
+  return out.slice(0, 3);
 }
 let fcTab = 'h';
 function renderLive() {
@@ -59,44 +62,111 @@ function renderLive() {
   $('hxTemp').textContent = H.T(now.temp); $('hxCond').textContent = cond; $('hxSrc').textContent = H.WX.live ? 'Now · live' : 'Now · sample'; $('hxTempIc').innerHTML = ico(k);
   $('hxPlaceT').textContent = a.name; $('hxLive').textContent = H.WX.live ? 'Live' : 'Sample'; $('hxLive').classList.toggle('on', !!H.WX.live);
   $('hxLocName').textContent = `${a.name.split(',')[0]} · ${H.T(now.temp)}${H.WX.live ? '' : ' (sample)'}`;
-  // ---- aurora card ----
-  const d0 = H.WX.days && H.WX.days[0], wxk = H.WX.live ? kindOf(now.code, isNight(Date.now())) : 'snow';
-  const card = document.querySelector('.hx-wx.au'); card.dataset.k = wxk;
+  // ---- Frost Line card ----
+  const d0 = H.WX.days && H.WX.days[0], night = isNight(Date.now()), fk = H.WX.live ? kindOf(now.code, night) : 'snow';
+  const mode = { sun: 'clear', partly: 'clear', moon: 'night', pnight: 'night', cloud: 'cloud', rain: 'rain', sleet: 'rain', thunder: 'storm', snow: 'snow', fog: 'fog' }[fk] || 'cloud';
+  const PAL = { clear: ['#FFD27A', '#7CC4FF'], night: ['#A9B8FF', '#6E7CFF'], cloud: ['#BFD6EA', '#8FA7C2'], rain: ['#6CC7FF', '#4E7BFF'], snow: ['#CFEFFF', '#8FB8FF'], storm: ['#C49BFF', '#FF8AD0'], fog: ['#E3EAF0', '#9EB0C0'] }[mode];
+  const card = $('flCard'); card.dataset.k = mode; card.style.setProperty('--a1', PAL[0]); card.style.setProperty('--a2', PAL[1]);
   $('hxNowT').textContent = deg(now.temp); $('hxNowC').textContent = cond;
   $('hxHL').textContent = d0 ? `H ${deg(d0.max)} · L ${deg(d0.min)}` : '';
-  $('auFeels').textContent = deg(wc); const ws = H.W(now.wind).split(' '); $('auWind').textContent = ws[0]; $('auWindU').textContent = (ws[1] || '') + ' wind';
-  $('auPop').textContent = now.pop != null ? now.pop + '%' : (now.snow > 0 ? '90%' : '—');
-  const rk = $('hxRisk'); rk.style.setProperty('--c', C); rk.querySelector('b').textContent = fb ? fb + ' min' : r.name; rk.lastChild.textContent = fb ? 'Frostbite' : 'Cold risk';
-  const W = warnings();
-  $('hxWarn').innerHTML = W.slice(0, 1).map(w => `<li class="w-${w.lvl}"><i></i><b>${H.esc(w.text)}</b><small>${H.esc(w.sub.replace(/^From around /, ''))}</small></li>`).join('') + (W.length > 1 ? `<li class="more">+${W.length - 1} more: ${W.slice(1).map(w => H.esc(w.text)).join(', ')}</li>` : '');
-  $('hxHrs').innerHTML = hrs.slice(0, 24).map((h, i) => { const p = h.pop != null ? h.pop : (h.snow > 0 ? 85 : 10);
-    return `<div class="au-hr${i ? '' : ' now'}"><span>${i ? new Date(h.t).toLocaleTimeString(undefined, { hour: 'numeric' }).replace(/\s?([AP])M/i, (m, x) => x.toLowerCase()) : 'Now'}</span>${ico(kindOf(h.code, isNight(h.t)))}<div class="cap" title="${p}% chance"><i style="height:${Math.max(6, p)}%"></i><em>${p >= 10 ? p + '%' : ''}</em></div><b>${deg(h.temp)}</b></div>`; }).join('');
+  const ws = H.W(now.wind).split(' '), pop = now.pop != null ? now.pop : (now.snow > 0 ? 90 : 10);
+  $('flSt').innerHTML = `<div><b>${deg(wc)}</b><small>Feels like</small></div><div><b>${ws[0]}</b><small>${ws[1] || ''} wind</small></div><div><b>${pop}%</b><small>${now.snow > 0 ? 'Snow' : 'Rain'}</small></div><div class="rk" style="--rk:${C}"><b>${fb ? fb + ' min' : r.name}</b><small>${fb ? 'Frostbite' : 'Cold risk'}</small></div>`;
+  $('flMini').innerHTML = `<span><b>${deg(wc)}</b> feels like</span><span><b>${pop}%</b> ${now.snow > 0 ? 'snow' : 'rain'}</span>`;
+  const W = warnings(), LV = { hi: ['Warning', '#FF8A7A'], mid: ['Watch', '#FFB547'], lo: ['Advisory', '#C6D4E2'] }, wi = { 'Thunderstorm expected': 'thunder', 'Heavy snow': 'snow', 'Fog expected': 'fog', 'Heavy rain expected': 'rain', 'Freezing rain expected': 'sleet' };
+  const al = $('hxWarn');
+  if (W.length) { const w = W[0], lv = LV[w.lvl]; al.className = 'fl-al'; al.style.setProperty('--ac', lv[1]);
+    al.innerHTML = `<span class="fl-ai">${wi[w.text] ? ico(wi[w.text]) : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.01"/></svg>'}</span><div><b>${H.esc(w.text)}</b><em>${H.esc(w.when)}</em><span>${H.esc(w.adv)}</span>${W.length > 1 ? `<small>Also: ${W.slice(1).map(x => H.esc(x.text) + ' (' + H.esc(x.when.toLowerCase()) + ')').join(', ')}</small>` : ''}</div><i>${w.tag || lv[0]}</i>`; }
+  else { al.className = 'fl-al ok'; al.style.setProperty('--ac', '#7DE3A8'); al.innerHTML = `<span class="fl-ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div><b>No warnings</b><span>Nothing severe in the next 48 hours.</span></div>`; }
+  const bd = $('flDot'); bd.hidden = !W.length; if (W.length) card.style.setProperty('--ac', LV[W[0].lvl][1]);
+  // hourly: 8 aligned columns, curve underneath
+  const hs = hrs.slice(0, 8), v = hs.map(h => h.temp), mn = Math.min(...v), mx = Math.max(...v), VW = 328, cw = (VW - 8) / 8, cx = i => 4 + cw * i + cw / 2, py = x => 112 - (x - mn) / (mx - mn || 1) * 34, pts = v.map((x, i) => [cx(i), py(x)]);
+  let dp = `M${pts[0][0]},${pts[0][1]}`; for (let i = 1; i < pts.length; i++) { const [a1, b1] = pts[i - 1], [c1, e1] = pts[i], m = (a1 + c1) / 2; dp += ` C${m},${b1} ${m},${e1} ${c1},${e1}`; }
+  const hl = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric' }).replace(/\s?([AP])M/i, (m, x) => x.toLowerCase());
+  $('hxHrs').innerHTML = `<div class="fl-hc">${hs.map((h, i) => `<div class="${i ? '' : 'cur'}"><span>${i ? hl(h.t) : 'Now'}</span>${ico(kindOf(h.code, isNight(h.t)))}<b>${deg(h.temp)}</b></div>`).join('')}</div>
+  <svg viewBox="0 0 ${VW} 122" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="flGa" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${PAL[0]}" stop-opacity=".3"/><stop offset="1" stop-color="${PAL[0]}" stop-opacity="0"/></linearGradient><linearGradient id="flGl" x1="0" x2="1"><stop offset="0" stop-color="${PAL[0]}"/><stop offset="1" stop-color="${PAL[1]}"/></linearGradient></defs>
+  ${pts.map(p => `<line x1="${p[0]}" x2="${p[0]}" y1="66" y2="${p[1] - 5}" stroke="rgba(255,255,255,.14)" stroke-dasharray="2 3"/>`).join('')}
+  <path d="${dp} L${pts[pts.length - 1][0]},122 L${pts[0][0]},122Z" fill="url(#flGa)"/><path d="${dp}" fill="none" stroke="url(#flGl)" stroke-width="2.2" stroke-linecap="round"/>
+  ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i ? 2.6 : 4.2}" fill="${i ? 'rgb(var(--tint))' : '#fff'}" stroke="#fff" stroke-width="1.6"/>`).join('')}</svg>`;
   const days = H.WX.days || [];
-  if (days.length) { const lo = Math.min(...days.map(d => d.min)), hi = Math.max(...days.map(d => d.max)), span = Math.max(1, hi - lo);
-    $('hxDays').innerHTML = days.map((d, i) => `<div class="au-day"><span>${i ? new Date(d.t).toLocaleDateString(undefined, { weekday: 'short' }) : 'Today'}</span>${ico(kindOf(d.code, false))}<div class="rng"><i style="left:${(d.min - lo) / span * 100}%;right:${100 - (d.max - lo) / span * 100}%"></i></div><b>${deg(d.max)}</b><small>${deg(d.min)}</small></div>`).join(''); }
-  skyFx(wxk);
+  $('hxDays').innerHTML = days.slice(0, 7).map((d, i) => `<div class="${i ? '' : 'cur'}"><span>${i ? new Date(d.t).toLocaleDateString(undefined, { weekday: 'short' }) : 'Today'}</span>${ico(kindOf(d.code, false))}<b>${deg(d.max)}</b><small>${deg(d.min)}</small></div>`).join('');
+  // details
+  const tm = t => t ? new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).toLowerCase() : '—';
+  const vis = now.vis == null ? '—' : H.T(32).endsWith('F') ? (now.vis / 1609).toFixed(now.vis < 1609 ? 1 : 0) + ' mi' : now.vis >= 1000 ? Math.round(now.vis / 1000) + ' km' : Math.round(now.vis) + ' m';
+  const uv = now.uv == null ? null : Math.round(now.uv), uvt = uv == null ? '—' : uv + ' · ' + (uv <= 2 ? 'low' : uv <= 5 ? 'moderate' : uv <= 7 ? 'high' : 'very high');
+  const dt = [['Humidity', now.hum != null ? Math.round(now.hum) + '%' : '—'], ['Visibility', vis], ['Sunrise', tm(d0 && d0.rise)], ['Sunset', tm(d0 && d0.set)], ['UV index', uvt], ['Dew point', now.dew != null ? deg(now.dew) : '—'], ['Pressure', now.pres != null ? Math.round(now.pres) + ' hPa' : '—'], [d0 && d0.snow > 0 ? 'Snow today' : 'Gusts', d0 && d0.snow > 0 ? H.SN(d0.snow) : H.W(now.gust || 0)]];
+  $('flDt').innerHTML = dt.map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('');
+  $('flSrc').textContent = H.WX.live ? 'Open-Meteo forecast · updated ' + new Date(H.WX.fetchedAt || Date.now()).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Sample data · set your area for the live forecast';
+  // collapsed bar
+  $('flBt').textContent = deg(now.temp); $('flBc').textContent = `${cond} · ${a.name.split(',')[0]}`;
+  $('flBs').textContent = `Feels like ${deg(wc)} · ${pop}% ${now.snow > 0 ? 'snow' : 'rain'}${W.length ? ' · ' + W[0].text : ''}`;
+  FLFX.set(mode);
   paintUnit();
   const sw = { live: H.WX.live, code: now.code == null ? (now.snow > 0 ? 73 : 3) : now.code, cloud: now.cloud == null ? 90 : now.cloud, wind: now.wind * 1.609, tempC: (now.temp - 32) * 5 / 9 };
   if (window.HearthScene) window.HearthScene.setWeather(sw); else window.addEventListener('load', () => window.HearthScene && renderLive(), { once: true });
 }
-// the little living sky at the top of the card
-let skyK = '';
-function skyFx(k) {
-  if (k === skyK) return; skyK = k; const fx = $('auFx'); if (!fx) return;
-  const R = Math.random, n = (c, f) => Array.from({ length: c }, f).join('');
-  const cloud = (x, y, s, o) => `<span class="cl" style="left:${x}%;top:${y}%;--s:${s};opacity:${o}"></span>`;
-  let h = '';
-  if (k === 'rain' || k === 'sleet' || k === 'thunder') h = cloud(50, 40, 1, .95) + cloud(76, 58, .6, .7) + n(k === 'thunder' ? 40 : 30, () => `<i class="dr" style="left:${R() * 115}%;animation-duration:${.5 + R() * .4}s;animation-delay:${-R()}s;opacity:${.35 + R() * .6}"></i>`) + (k === 'thunder' ? '<span class="bolt"></span>' : '');
-  else if (k === 'snow') h = cloud(52, 40, 1, .9) + cloud(78, 60, .6, .65) + n(34, () => { const s = 2 + R() * 3.5; return `<i class="fl" style="left:${R() * 105}%;width:${s}px;height:${s}px;animation-duration:${3 + R() * 3}s;animation-delay:${-R() * 6}s;opacity:${.5 + R() * .5}"></i>`; });
-  else if (k === 'sun' || k === 'partly') h = '<span class="sun"><span class="rays"></span></span>' + (k === 'partly' ? cloud(52, 50, .9, .92) : '');
-  else if (k === 'moon' || k === 'pnight') h = '<span class="moon"></span>' + n(26, () => `<i class="st" style="left:${R() * 100}%;top:${R() * 70}%;animation-delay:${-R() * 3}s"></i>`) + (k === 'pnight' ? cloud(50, 52, .8, .8) : '');
-  else if (k === 'fog') h = n(4, (_, i) => `<span class="fg" style="top:${28 + i * 16}%;animation-duration:${9 + i * 3}s;animation-delay:${-i * 2}s"></span>`);
-  else h = cloud(46, 38, 1.05, .95) + cloud(74, 58, .7, .7) + cloud(30, 66, .5, .5);
-  fx.innerHTML = h;
-}
-function bindForecastTabs() {
-  document.querySelectorAll('.hx-tabs [data-fc]').forEach(b => b.onclick = () => { fcTab = b.dataset.fc;
-    document.querySelectorAll('.hx-tabs [data-fc]').forEach(x => x.setAttribute('aria-selected', x === b)); b.parentNode.dataset.on = fcTab; $('hxHrs').hidden = fcTab !== 'h'; $('hxDays').hidden = fcTab !== 'd'; });
+// ---- Frost Line sky window: same photo as the hero, live effects on top ----
+const FLFX = (() => {
+  let c, x, W = 0, H2 = 0, k = 'snow', parts = [], drops = [], flash = 0, nextFlash = 0, last = 0, fogTex = null, shoot = null, tt = 0, on = true, raf = 0;
+  const R = Math.random, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function size() { if (!c) return; const d = Math.min(2, devicePixelRatio || 1); W = c.clientWidth; H2 = c.clientHeight; c.width = W * d; c.height = H2 * d; x.setTransform(d, 0, 0, d, 0, 0); }
+  function makeFog() { const o = document.createElement('canvas'); o.width = 900; o.height = 200; const g = o.getContext('2d');
+    const blob = (px, py, r) => { const gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, 'rgba(235,240,245,.16)'); gr.addColorStop(1, 'rgba(235,240,245,0)'); g.fillStyle = gr; g.fillRect(px - r, py - r, r * 2, r * 2); };
+    for (let i = 0; i < 140; i++) { const px = R() * 900, py = 60 + R() * 140, r = 30 + R() * 70; blob(px, py, r); if (px < r) blob(px + 900, py, r); if (px > 900 - r) blob(px - 900, py, r); } return o; }
+  const newDrop = any => ({ x: R() * W, y: any ? R() * H2 * .8 : -10, r: 2 + R() * 4.5, v: 3 + R() * 10, hold: R() * 2 });
+  function seed() { parts = []; drops = []; flash = 0; shoot = null; if (!W) return;
+    if (k === 'rain' || k === 'storm') { for (let i = 0; i < (k === 'storm' ? 230 : 170); i++) parts.push({ x: R() * W * 1.3, y: R() * H2, z: R() }); for (let i = 0; i < 10; i++) drops.push(newDrop(true)); }
+    if (k === 'snow') for (let i = 0; i < 150; i++) parts.push({ x: R() * W, y: R() * H2, z: Math.pow(R(), 1.8), ph: R() * 6.28 });
+    if (k === 'night') for (let i = 0; i < 80; i++) parts.push({ x: R() * W, y: R() * H2 * .55, s: R() < .12 ? 1.5 : .5 + R() * .7, ph: R() * 6.28, sp: .6 + R() * 2 });
+    if (k === 'clear') for (let i = 0; i < 26; i++) parts.push({ x: R() * W, y: R() * H2, z: R(), ph: R() * 6.28 });
+    if ((k === 'fog' || k === 'cloud') && !fogTex) fogTex = makeFog(); nextFlash = performance.now() + 1500; }
+  function frame(now) { raf = 0; const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tt += dt; x.clearRect(0, 0, W, H2);
+    if (k === 'rain' || k === 'storm') { const ang = k === 'storm' ? .32 : .2; x.lineCap = 'round';
+      for (const p of parts) { const sp = (520 + p.z * 900) * (k === 'storm' ? 1.25 : 1), len = 8 + p.z * 26; p.y += sp * dt; p.x -= sp * ang * dt; if (p.y > H2 + 30) { p.y = -30 - R() * 40; p.x = R() * W * 1.3; }
+        x.strokeStyle = `rgba(225,238,252,${.14 + p.z * .5})`; x.lineWidth = .6 + p.z * 1.2; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x + len * ang, p.y - len); x.stroke(); }
+      for (const d of drops) { if (d.hold > 0) d.hold -= dt; else { d.y += d.v * dt * 6; d.v = Math.min(40, d.v + dt * 8); } if (d.y > H2 + 10) Object.assign(d, newDrop(false), { hold: R() * 3 });
+        const g = x.createRadialGradient(d.x - d.r * .3, d.y - d.r * .35, 0, d.x, d.y, d.r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.35, 'rgba(200,220,240,.12)'); g.addColorStop(.85, 'rgba(10,20,35,.18)'); g.addColorStop(1, 'rgba(255,255,255,.25)');
+        x.fillStyle = g; x.beginPath(); x.ellipse(d.x, d.y, d.r * .9, d.r, 0, 0, 7); x.fill(); }
+      if (k === 'storm') { if (now > nextFlash) { flash = 1; nextFlash = now + 2500 + R() * 4500; }
+        if (flash > 0) { const f = flash * (.6 + .4 * Math.sin(now / 22)); x.fillStyle = `rgba(225,232,255,${f * .5})`; x.fillRect(0, 0, W, H2); flash -= dt * 2.6; } } }
+    if (k === 'snow') for (const p of parts) { const sp = 14 + p.z * 70; p.y += sp * dt; p.ph += dt * (.6 + p.z); p.x += Math.sin(p.ph) * dt * (8 + p.z * 18) - dt * 10 * p.z; if (p.y > H2 + 10) { p.y = -10; p.x = R() * W; } if (p.x < -10) p.x = W + 10;
+      const r = .6 + p.z * 3.4; if (p.z > .78) { const R2 = r * 2.2, g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, R2); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.5, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, R2, 0, 7); x.fill(); }
+      else { x.fillStyle = `rgba(255,255,255,${.35 + p.z * .6})`; x.beginPath(); x.arc(p.x, p.y, r, 0, 7); x.fill(); } }
+    if (k === 'night') { x.globalCompositeOperation = 'screen';
+      for (const s of parts) { const a = .35 + .65 * Math.abs(Math.sin(s.ph + tt * s.sp)); x.fillStyle = `rgba(230,236,255,${a * .85})`; x.beginPath(); x.arc(s.x, s.y, s.s, 0, 7); x.fill(); }
+      if (!shoot && R() < dt * .1) shoot = { x: W * (.2 + R() * .5), y: H2 * .08, l: 0 };
+      if (shoot) { shoot.l += dt * 1.6; const L = Math.min(1, shoot.l), ex = shoot.x + shoot.l * 180, ey = shoot.y + shoot.l * 60, g2 = x.createLinearGradient(ex - 60 * L, ey - 20 * L, ex, ey); g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(1, `rgba(255,255,255,${.9 * (1 - Math.max(0, shoot.l - .6) * 2.5)})`); x.strokeStyle = g2; x.lineWidth = 1.2; x.beginPath(); x.moveTo(ex - 60 * L, ey - 20 * L); x.lineTo(ex, ey); x.stroke(); if (shoot.l > 1) shoot = null; }
+      x.globalCompositeOperation = 'source-over'; }
+    if (k === 'clear') { const sx = W * .84, sy = H2 * .06, b = .85 + .15 * Math.sin(tt * .8); x.globalCompositeOperation = 'screen';
+      const g = x.createRadialGradient(sx, sy, 0, sx, sy, W * .75); g.addColorStop(0, `rgba(255,244,214,${.7 * b})`); g.addColorStop(.08, `rgba(255,226,160,${.42 * b})`); g.addColorStop(.3, 'rgba(255,200,120,.1)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H2);
+      x.save(); x.translate(sx, sy); x.rotate(tt * .03); for (let i = 0; i < 10; i++) { x.rotate(Math.PI / 5); const gg = x.createLinearGradient(0, 0, W * .6, 0); gg.addColorStop(0, `rgba(255,240,200,${.11 * b})`); gg.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = gg; x.beginPath(); x.moveTo(0, 0); x.lineTo(W * .6, -6 - i % 3 * 4); x.lineTo(W * .6, 6 + i % 3 * 4); x.fill(); } x.restore();
+      for (const [f, r, col] of [[.35, 14, 'rgba(140,220,255,.10)'], [.55, 8, 'rgba(255,200,140,.12)'], [.75, 22, 'rgba(180,255,220,.06)'], [1.15, 30, 'rgba(255,220,160,.07)']]) { const px = sx + (W * .45 - sx) * f * 1.4, py = sy + (H2 * .7 - sy) * f * 1.4; x.fillStyle = col; x.beginPath(); for (let j = 0; j < 6; j++) { const a = j / 6 * 6.283; x.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r); } x.fill(); }
+      for (const p of parts) { p.ph += dt * .5; p.x += Math.sin(p.ph) * dt * 6 - dt * 4; p.y += dt * (4 + p.z * 6); if (p.y > H2) p.y = 0; if (p.x < 0) p.x = W; const tw = .5 + .5 * Math.sin(p.ph * 3); x.fillStyle = `rgba(255,250,235,${.25 + tw * .55 * p.z})`; x.beginPath(); x.arc(p.x, p.y, .6 + p.z * 1.2, 0, 7); x.fill(); }
+      x.globalCompositeOperation = 'source-over'; }
+    if ((k === 'fog' || k === 'cloud') && fogTex) for (const [sc, sp, al] of (k === 'fog' ? [[.55, 9, 1], [.8, 16, .9], [1.1, 26, .7]] : [[.5, 6, .45]])) { const w = 900 * sc * (H2 / 200), h = H2 * 1.1, off = -(tt * sp) % w; x.globalAlpha = al; for (let q = off; q < W; q += w) x.drawImage(fogTex, q, H2 - h, w, h); x.globalAlpha = 1; }
+    if (on && !reduce) raf = requestAnimationFrame(frame); }
+  function run() { if (!raf && c && on) raf = requestAnimationFrame(frame); }
+  function init() { c = $('flFx'); if (!c) return; x = c.getContext('2d'); size(); seed();
+    new ResizeObserver(() => { const w = W; size(); if (Math.abs(w - W) > 4 || !parts.length) seed(); }).observe(c);
+    const card = $('flCard'), vis = { s: true, d: !document.hidden };
+    const upd = () => { on = vis.s && vis.d && !card.classList.contains('fl-min'); if (on) run(); };
+    new IntersectionObserver(es => { vis.s = es[0].isIntersecting; upd(); }).observe(card);
+    document.addEventListener('visibilitychange', () => { vis.d = !document.hidden; upd(); }); FLFX.upd = upd; run(); }
+  return { init, set(n) { if (n === k && parts.length) return; k = n; seed(); run(); }, upd() {} };
+})();
+// the card's window shows the hero's own photo, and its glass takes the photo's colour
+function flPhoto(p) { if (!p) return; const ph = $('flPh'), bp = $('flBp'); if (!ph) return;
+  const css = `url(${p.src})`; bp.style.backgroundImage = css; ph.style.backgroundImage = css; ph.style.transform = p.flip ? 'scaleX(-1)' : ''; ph.style.backgroundPosition = `center ${Math.round((p.focus || .55) * 100 - 25)}%`;
+  const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+    const L = Math.max(r, gg, b) / 64 || 1, s = 30 / L, t = [r / 64 * s * 1.05 + 6, gg / 64 * s * 1.05 + 9, b / 64 * s * 1.1 + 14].map(v => Math.round(Math.min(60, v))); $('flCard').style.setProperty('--tint', t.join(',')); } catch (e) {} }; im.src = p.src; }
+window.addEventListener('hearth:photo', e => flPhoto(e.detail));
+function bindFlCard() {
+  const card = $('flCard'); if (!card) return; const tg = $('flTg'), scr = $('flScr');
+  const setMin = m => { card.classList.toggle('fl-min', m); tg.setAttribute('aria-expanded', String(!m)); tg.setAttribute('aria-label', m ? 'Expand weather panel' : 'Collapse weather panel'); tg.title = m ? 'Expand' : 'Collapse'; try { localStorage.setItem('hearth.flMin', m ? '1' : '0'); } catch (e) {} FLFX.upd(); };
+  tg.onclick = () => setMin(!card.classList.contains('fl-min'));
+  const bar = $('flBar'); bar.onclick = () => setMin(false); bar.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMin(false); } };
+  scr.addEventListener('scroll', () => { const p = Math.min(1, scr.scrollTop / 108); card.style.setProperty('--p', p.toFixed(3)); card.classList.toggle('fl-scrolled', scr.scrollTop > 8); }, { passive: true });
+  let m = false; try { m = localStorage.getItem('hearth.flMin') === '1'; } catch (e) {} setMin(m);
+  FLFX.init(); if (window.HearthScene && window.HearthScene.photo) flPhoto(window.HearthScene.photo());
 }
 let prevTab = 'me';
 function renderPreview() {
@@ -178,7 +248,7 @@ function build() {
   ['hxLoc', 'hxPlace'].forEach(id => $(id) && ($(id).onclick = () => $('areaBtn').click()));
   // °F / °C, shared with the app's own setting
   document.querySelectorAll('.hx-unit [data-u]').forEach(b => b.onclick = () => { $('unit').value = b.dataset.u; $('unit').onchange(); paintUnit(); renderLive(); });
-  paintUnit(); clock(); setInterval(clock, 15000); bindForecastTabs();
+  paintUnit(); clock(); setInterval(clock, 15000); bindFlCard();
   document.querySelectorAll('.landing [data-go]').forEach(b => b.addEventListener('click', () => scrollToId(b.dataset.go)));
   addEventListener('scroll', () => $('lnNav').classList.toggle('show', scrollY > innerHeight * .7), { passive: true });
   if (reduce) { document.querySelectorAll('.win').forEach(w => w.setAttribute('opacity', 1)); document.querySelectorAll('.win-glow').forEach(w => w.setAttribute('opacity', .7)); document.querySelectorAll('.spill').forEach(w => w.setAttribute('opacity', .12)); storyAt(8); setHow(2); return; }
