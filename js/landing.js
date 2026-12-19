@@ -11,12 +11,19 @@ else document.documentElement.classList.add('no-motion');
 
 /* ---------- live strip + preview ---------- */
 const HXI = { snow: '<path d="M7 15a4 4 0 1 1 1-7.9A5 5 0 0 1 17.6 9 3.5 3.5 0 0 1 17 16"/><path d="M8 19v.01M12 18v.01M16 19v.01M10 21v.01M14 21v.01"/>', wind: '<path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h8"/>', cloud: '<path d="M7 18a4 4 0 1 1 1-7.9A5 5 0 0 1 17.6 12 3.5 3.5 0 0 1 17 19H7"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
+function paintUnit() { const u = $('unit').value; document.querySelectorAll('.hx-unit [data-u]').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === u)); }
+function clock() {
+  const d = new Date();
+  $('hxDay').textContent = d.toLocaleDateString(undefined, { weekday: 'long' });
+  $('hxDate').textContent = d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  $('hxClock').textContent = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+}
 function renderLive() {
   if (!H.WX.hours) return;
   const r = H.risk(), hrs = H.WX.hours, now = hrs[0], wc = H.HS.windChill(now.temp, now.wind), a = H.area(), fb = H.HS.frostbiteMinutes ? H.HS.frostbiteMinutes(wc) : null;
   const C = ['#5BB98C', '#D9B44A', '#E8833A', '#E5484D'][r.level];
   $('hxTemp').textContent = H.T(now.temp); $('hxSrc').textContent = H.WX.live ? 'Currently · live' : 'Currently · sample';
-  $('hxPlace').textContent = a.name; $('hxLive').textContent = H.WX.live ? 'live · Open-Meteo' : 'sample data';
+  $('hxPlace').textContent = a.name; $('hxLocName').textContent = `${a.name.split(',')[0]} · ${H.T(now.temp)}${H.WX.live ? '' : ' (sample)'}`; paintUnit(); $('hxLive').textContent = H.WX.live ? 'live · Open-Meteo' : 'sample data';
   $('hxFeels').textContent = H.T(wc).replace(/[FC]$/, ''); $('hxWind').textContent = 'wind ' + H.W(now.wind);
   const rk = $('hxRisk'); rk.style.setProperty('--c', C); rk.querySelector('span').textContent = fb ? `Frostbite in ${fb} min` : r.name + ' risk';
   const ic = h => h.snow > 0 ? 'snow' : h.wind >= 20 ? 'wind' : (h.cloud != null && h.cloud < 35) ? 'sun' : 'cloud';
@@ -99,9 +106,14 @@ function packets() {
 function build() {
   if (built) return; built = true;
   bindTabs(); packets();
-  const sos = $('lnSos'); if (sos) sos.onclick = () => { location.hash = '#me'; setTimeout(() => $('sosBtn') && $('sosBtn').click(), 350); };
+  document.querySelectorAll('.landing [data-sos]').forEach(b => b.onclick = () => { location.hash = '#me'; setTimeout(() => $('sosBtn') && $('sosBtn').click(), 350); });
+  // location picker lives at the top: the masthead and the conditions card both open it
+  ['hxLoc', 'hxPlace'].forEach(id => $(id) && ($(id).onclick = () => $('areaBtn').click()));
+  // °F / °C, shared with the app's own setting
+  document.querySelectorAll('.hx-unit [data-u]').forEach(b => b.onclick = () => { $('unit').value = b.dataset.u; $('unit').onchange(); paintUnit(); renderLive(); });
+  paintUnit(); clock(); setInterval(clock, 15000);
   document.querySelectorAll('.landing [data-go]').forEach(b => b.addEventListener('click', () => scrollToId(b.dataset.go)));
-  addEventListener('scroll', () => $('lnNav').classList.toggle('solid', scrollY > innerHeight * .8), { passive: true });
+  addEventListener('scroll', () => $('lnNav').classList.toggle('show', scrollY > innerHeight * .7), { passive: true });
   if (reduce) { document.querySelectorAll('.win').forEach(w => w.setAttribute('opacity', 1)); document.querySelectorAll('.win-glow').forEach(w => w.setAttribute('opacity', .7)); document.querySelectorAll('.spill').forEach(w => w.setAttribute('opacity', .12)); storyAt(8); setHow(2); return; }
   // reveals
   gsap.utils.toArray('.landing .reveal').forEach(el => triggers.push(gsap.from(el, { y: 36, opacity: 0, duration: 1.1, ease: 'expo.out', scrollTrigger: { trigger: el, start: 'top 88%' } }).scrollTrigger));

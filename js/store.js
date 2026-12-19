@@ -44,13 +44,14 @@
       FIELDS.forEach(f => { const cur = JSON.stringify(db[f]); if (cur !== this.snap.f[f]) { this.snap.f[f] = cur; p.fields[f] = db[f]; p.fieldTimes[f] = now; any = true; } });
       return any ? p : null;
     },
-    push() { const p = this.diff(); if (p) { const q = read(PEND, []); q.push(p); write(PEND, q); } this.drain(); },
+    push() { const p = this.diff(); if (p) { if (this.demoNext) { p.demoLoad = true; this.demoNext = false; } const q = read(PEND, []); q.push(p); write(PEND, q); } this.drain(); },
     async drain() {
       if (this.draining) return; this.draining = true;
       try { let q = read(PEND, []);
         while (q.length) { const p = Object.assign({ client: CID }, q[0]);
-          const r = await fetch('api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
-          if (!r.ok) throw new Error(r.status); this.rev = (await r.json()).rev; q = read(PEND, []); q.shift(); write(PEND, q); }
+          const hd = { 'Content-Type': 'application/json' }; try { const k = sessionStorage.getItem('hearth.staffCode'); if (k) hd['X-Hearth-Staff'] = k; } catch (x) {}
+          const r = await fetch('api/patch', { method: 'POST', headers: hd, body: JSON.stringify(p) });
+          if (!r.ok) throw new Error(r.status); const res = await r.json(); this.rev = res.rev; q = read(PEND, []); q.shift(); write(PEND, q); if (res.denied && res.denied.length) { this.denied = res.denied; emit('denied'); this.pull().catch(() => {}); } }
         this.setMode('live');
       } catch (e) { this.setMode('offline'); setTimeout(() => this.drain(), 8000); }
       finally { this.draining = false; }
@@ -172,7 +173,7 @@
   function loadDemo() {
     const d = demoScenario(db.area);
     Object.assign(db, d, { demo: true });
-    commit();
+    sync.demoNext = true; commit();
   }
   function clearAll() { const a = db.area; db = empty(); db.area = a; commit(); }
 

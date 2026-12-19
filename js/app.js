@@ -150,7 +150,7 @@ function route() {
 let pendingRoute = null;
 $('gateForm').addEventListener('submit', e => {
   e.preventDefault();
-  if ($('gateCode').value.trim() === '2026') { try { sessionStorage.setItem('hearth.staff', '1'); } catch (er) { window._staff = true; } $('gateDlg').close(); const r = pendingRoute; pendingRoute = null; if (location.hash.slice(1) === r) route(); else location.hash = r; }
+  if ($('gateCode').value.trim() === '2026') { try { sessionStorage.setItem('hearth.staff', '1'); sessionStorage.setItem('hearth.staffCode', $('gateCode').value.trim()); } catch (er) { window._staff = true; } $('gateDlg').close(); const r = pendingRoute; pendingRoute = null; if (location.hash.slice(1) === r) route(); else location.hash = r; }
   else $('gateErr').textContent = 'That code is not right.';
 });
 $('gateDlg').addEventListener('close', () => { if (pendingRoute) { pendingRoute = null; location.hash = 'me'; } });
@@ -178,7 +178,7 @@ function netState() { const on = navigator.onLine, m = Store.sync ? Store.sync.m
   $('net').classList.toggle('off', !on || m === 'offline');
   $('net').querySelector('span').textContent = !on ? 'Offline' : m === 'live' ? 'Live sync' : m === 'offline' ? 'Reconnecting' : 'Online';
   $('net').title = m === 'live' ? 'Changes sync to every device in real time' : m === 'local' ? 'This copy runs in your browser only' : 'Changes are saved and will sync when the server is back'; }
-Store.onChange(src => { if (src === 'sync') netState(); });
+Store.onChange(src => { if (src === 'sync') netState(); if (src === 'denied') toast('That change needs the staff code, so it was not saved.'); });
 addEventListener('online', () => { netState(); const n = Store.outbox().length; if (n) toast('Back online. Sending saved requests.'); }); addEventListener('offline', netState); netState();
 
 /* ---------- area selection ---------- */
@@ -200,6 +200,10 @@ function setArea(a) {
   else if (a.cc === 'GB') S.num = '999'; else if (a.cc === 'AU') S.num = '000'; else if (a.cc === 'US' || a.cc === 'CA') S.num = '911';
   $('num').value = S.num; Store.saveSettings();
   loadWeather(true);
+  // show the chosen place, not what was typed, and bring the person back to the live conditions at the top
+  ['setupCity', 'areaQ'].forEach(id => { if ($(id)) $(id).value = a.name; });
+  if (document.body.dataset.page === 'landing') window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (window.Landing) Landing.update();
   toast('Area set to ' + a.name);
 }
 $('areaBtn').onclick = () => { $('areaResults').textContent = ''; $('areaDlg').showModal(); };
@@ -703,13 +707,15 @@ function renderOps() {
   list.forEach(x => seen.add(x.i.id));
   $('queue').querySelectorAll('[data-inc]').forEach(b => b.onclick = () => selectInc(b.dataset.inc, true));
   if (!selInc && list.length) selInc = list[0].i.id;
-  const mp = getMap('opsMap', { three: true });
+  const mp = getMap('opsMap', { three: true, theme: 'satellite', zoom: 14 });
   renderDetail(all.find(x => x.i.id === selInc), mp);
   if (!mp) return;
   if (!mp.ctl) {
     mp.ctl = 1; mp.controls($('opsCtrl'), { locate: () => mp.fly(area().lat, area().lon, 12.5) }); mp.basemaps($('opsBases'));
     $('opsCtrl').insertAdjacentHTML('beforeend', '<button type="button" class="mc" id="lyrBtn" aria-label="Map layers" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>');
     $('lyrBtn').onclick = () => { const o = $('opsLayers').classList.toggle('open'); $('lyrBtn').setAttribute('aria-expanded', o); };
+    document.querySelectorAll('.cmd [data-fold]').forEach(b => b.onclick = () => { const k = b.dataset.fold, cmd = b.closest('.cmd'), on = cmd.classList.toggle('fold-' + k);
+      cmd.querySelectorAll(`[data-fold="${k}"]`).forEach(x => x.setAttribute('aria-expanded', !on)); setTimeout(() => mp.resize(), 320); });
     const L = [['inc', 'Incidents'], ['teams', 'Rescue teams'], ['shelters', 'Shelters'], ['hosp', 'Hospitals'], ['roads', 'Road reports'], ['heat', 'Vulnerability heat'], ['route', 'Routes']];
     $('opsLyr').innerHTML = L.map(([k, l]) => `<label class="tg"><input type="checkbox" data-l="${k}" ${opsLayers[k] ? 'checked' : ''}><span>${l}</span></label>`).join('');
     $('opsLyr').addEventListener('change', e => { const k = e.target.dataset.l; opsLayers[k] = e.target.checked; if (k === 'heat') mp.setVisible('oheat', opsLayers.heat); else if (k === 'route') { if (!opsLayers.route) mp.clearGeo('oroute'); else renderOps(); } else mp.showGroup(k, opsLayers[k]); });
@@ -728,7 +734,7 @@ function renderOps() {
 function selectInc(id, fly) {
   selInc = id; renderOps(); ic();
   const x = D().incidents.find(i => i.id === id);
-  if (x && maps.opsMap) maps.opsMap.fly(x.lat, x.lon, Math.max(maps.opsMap.map.getZoom(), 13.8), { padding: { left: innerWidth > 900 ? 380 : 0, right: innerWidth > 1200 ? 420 : 0, top: 100, bottom: 40 } });
+  if (x && maps.opsMap) maps.opsMap.fly(x.lat, x.lon, Math.max(maps.opsMap.map.getZoom(), 16.8), { padding: { left: innerWidth > 900 ? 380 : 0, right: innerWidth > 1200 ? 420 : 0, top: 100, bottom: 40 } });
 }
 function renderDetail(x, mp) {
   if (!x) { $('incDetail').innerHTML = '<div class="empty small">Select an incident on the map or in the queue.</div>'; if (mp) mp.clearGeo('oroute'); return; }

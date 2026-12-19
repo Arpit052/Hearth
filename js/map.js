@@ -28,7 +28,8 @@
     const w = (a, b) => ['interpolate', ['exponential', 1.5], ['zoom'], 8, a, 18, b];
     const cls = (...c) => ['match', ['get', 'class'], c, true, false];
     const L = [{ id: 'bg', type: 'background', paint: { 'background-color': sat ? '#1b2228' : p.bg } }];
-    if (sat) L.push({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-saturation': -0.25, 'raster-contrast': 0.05, 'raster-brightness-max': 0.92 } });
+    if (sat) L.push({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-saturation': 0.05, 'raster-contrast': 0.08, 'raster-brightness-max': 1, 'raster-fade-duration': 150 } },
+      { id: 'sat-bld', type: 'line', source: 'ofm', 'source-layer': 'building', minzoom: 16, paint: { 'line-color': 'rgba(255,255,255,.55)', 'line-width': 0.8 } });
     else L.push(
       { id: 'landcover-wood', type: 'fill', source: 'ofm', 'source-layer': 'landcover', filter: cls('wood', 'forest'), paint: { 'fill-color': p.wood, 'fill-opacity': .8 } },
       { id: 'landcover-grass', type: 'fill', source: 'ofm', 'source-layer': 'landcover', filter: cls('grass', 'farmland', 'wetland'), paint: { 'fill-color': p.grass, 'fill-opacity': .6 } },

@@ -185,3 +185,26 @@ div.mk{cursor:default}
 
 body[data-view=ops] .foot,body[data-view=me-help] .foot{display:none}
 .cmd .map-status{top:auto;bottom:14px}
+
+/* rescue view: panels size to their content, scroll inside, and fold away to free the map */
+.cmd-left{bottom:auto;max-height:calc(100% - 82px)}
+.cmd-left .queue{overscroll-behavior:contain}
+.cmd-rwrap{position:absolute;z-index:5;right:66px;top:68px;width:380px;max-height:calc(100% - 82px);display:flex;flex-direction:column;transition:transform .35s var(--ease),opacity .3s}
+.cmd-rwrap .cmd-right{position:relative;inset:auto;width:auto;max-height:100%;overflow:auto;overscroll-behavior:contain}
+.cmd-left,.cmd-right,.cmd-left .queue{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}
+.cmd-left ::-webkit-scrollbar,.cmd-right::-webkit-scrollbar,.cmd-left .queue::-webkit-scrollbar{width:8px}
+.cmd-left .queue::-webkit-scrollbar-thumb,.cmd-right::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);border-radius:8px}
+.cmd-left{transition:transform .35s var(--ease),opacity .3s}
+.fold-x{position:absolute;z-index:3;top:8px;right:8px;width:30px;height:30px;min-height:0;padding:0;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:var(--frost);display:grid;place-items:center;cursor:pointer}
+.fold-x svg{width:16px;height:16px}.fold-x:hover{background:rgba(255,255,255,.14)}
+.cmd-left .cmd-kpis{padding-right:40px}
+.fold-x-r{top:10px;right:10px;z-index:6}
+.fold-tab{position:absolute;z-index:5;top:68px;display:none;align-items:center;gap:7px;height:38px;padding:0 13px;min-height:0;border-radius:11px;border:1px solid rgba(255,255,255,.1);background:var(--panel);color:var(--frost);font:700 13px var(--sans);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer}
+.fold-tab svg{width:15px;height:15px}
+.fold-tab-l{left:14px}.fold-tab-r{right:66px}
+.cmd.fold-l .cmd-left{transform:translateX(calc(-100% - 20px));opacity:0;pointer-events:none}
+.cmd.fold-r .cmd-rwrap{transform:translateX(calc(100% + 80px));opacity:0;pointer-events:none}
+.cmd.fold-l .fold-tab-l,.cmd.fold-r .fold-tab-r{display:inline-flex}
+@media(max-width:900px){.cmd-rwrap{position:static;width:auto;max-height:none;margin:12px}.fold-x,.fold-tab{display:none!important}.cmd-left{max-height:none}}
+.cmd-rwrap .cmd-right>:first-child{padding-right:38px}
+@media(max-width:900px){.cmd-rwrap{order:3}}

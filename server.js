@@ -15,6 +15,11 @@ const ROOT = __dirname;
 const COLLS = ['incidents', 'households', 'shelters', 'volunteers', 'teams', 'roads', 'news'];
 const FIELDS = ['stock', 'demo'];
 const MAX_BODY = 1_000_000;
+const MAX_ITEM = 20_000, MAX_PER_COLL = 5000;
+const STAFF_CODE = process.env.STAFF_CODE || '2026';
+// Anyone may raise an SOS, report a road or register a household.
+// Teams, volunteers, shelters, news, supplies, deletions and resets need the staff code.
+const PUBLIC_COLLS = new Set(['incidents', 'households', 'roads']);
 
 /* ---------------- storage ---------------- */
 const emptyDb = () => ({ incidents: [], households: [], shelters: [], volunteers: [], teams: [], roads: [], news: [], stock: { blankets: 0, food: 0, water: 0, meds: 0, heaters: 0 }, demo: false, _f: {} });
@@ -51,19 +56,27 @@ async function save() {
 /* ---------------- merging ---------------- */
 // Items carry _u (last-updated time). The newer copy wins, so two devices editing
 // different incidents never overwrite each other.
-function applyPatch(p) {
-  const db = state.db, out = { upserts: {}, deletes: {}, fields: {} };
+function applyPatch(p, staff) {
+  const db = state.db, out = { upserts: {}, deletes: {}, fields: {} }, denied = [];
   for (const c of COLLS) {
     const ups = (p.upserts && Array.isArray(p.upserts[c])) ? p.upserts[c] : [];
     for (const it of ups) {
-      if (!it || typeof it !== 'object' || typeof it.id !== 'string' || it.id.length > 64) continue;
+      if (!it || typeof it !== 'object' || Array.isArray(it) || typeof it.id !== 'string' || it.id.length > 64) continue;
+      if (!staff && !PUBLIC_COLLS.has(c)) { denied.push(c); continue; }
+      if (JSON.stringify(it).length > MAX_ITEM) { denied.push(c + ':too-large'); continue; }
       const i = db[c].findIndex(x => x.id === it.id);
-      if (i < 0) db[c].push(it);
+      if (i < 0) {
+        if (db[c].length >= MAX_PER_COLL) { denied.push(c + ':full'); continue; }
+        if (c === 'incidents') it.receivedAt = Date.now(); // server clock, not the sender's
+        db[c].push(it);
+      }
+      else if (!staff && c === 'incidents' && db[c][i].status !== it.status && !['new', 'cancelled'].includes(it.status)) { denied.push('incident-status'); continue; }
       else if ((it._u || 0) >= (db[c][i]._u || 0)) db[c][i] = it;
       else continue;
       (out.upserts[c] = out.upserts[c] || []).push(it);
     }
     const dels = (p.deletes && Array.isArray(p.deletes[c])) ? p.deletes[c] : [];
+    if (dels.length && !staff) { denied.push(c + ':delete'); continue; }
     for (const id of dels) {
       const i = db[c].findIndex(x => x.id === id);
       if (i >= 0) { db[c].splice(i, 1); (out.deletes[c] = out.deletes[c] || []).push(id); }
@@ -71,12 +84,13 @@ function applyPatch(p) {
   }
   for (const f of FIELDS) {
     if (!p.fields || !(f in p.fields)) continue;
+    if (!staff) { denied.push(f); continue; }
     const t = (p.fieldTimes && p.fieldTimes[f]) || Date.now();
     if (t >= (db._f[f] || 0)) { db[f] = p.fields[f]; db._f[f] = t; out.fields[f] = p.fields[f]; }
   }
-  if (p.reset) { const keep = state.db._f; state.db = emptyDb(); state.db._f = keep; out.reset = true; }
+  if (p.reset && staff) { const keep = state.db._f; state.db = emptyDb(); state.db._f = keep; out.reset = true; }
   state.rev++;
-  return out;
+  return { out, denied: [...new Set(denied)] };
 }
 
 /* ---------------- live updates ---------------- */
@@ -100,13 +114,14 @@ function serveStatic(req, res) {
     if (err || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
     const ext = path.extname(file), long = /\.(woff2|jpg|png)$/.test(ext);
     res.writeHead(200, { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Content-Length': st.size,
-      'Cache-Control': long ? 'public, max-age=604800' : 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+      'Cache-Control': long ? 'public, max-age=604800' : 'no-cache', ...SEC });
     fs.createReadStream(file).pipe(res);
   });
 }
 
 /* ---------------- http ---------------- */
-const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Permissions-Policy': 'geolocation=(self)' };
+const json = (res, code, obj) => { res.writeHead(code, Object.assign({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, SEC)); res.end(JSON.stringify(obj)); };
 const hits = new Map(); // tiny per-IP limiter for writes
 function limited(req) {
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), now = Date.now();
@@ -116,7 +131,8 @@ function limited(req) {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
-  if (url.pathname === '/api/health') return json(res, 200, { ok: true, rev: state.rev, clients: clients.size, storage: pg ? 'postgres' : 'file' });
+  if (url.pathname === '/api/health') return json(res, 200, { ok: true, rev: state.rev, clients: clients.size, storage: pg ? 'postgres' : 'file', uptime: Math.round(process.uptime()),
+    counts: Object.fromEntries(COLLS.map(c => [c, state.db[c].length])) });
   if (url.pathname === '/api/db' && req.method === 'GET') return json(res, 200, state);
   if (url.pathname === '/api/events' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
@@ -132,9 +148,11 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       if (big) return;
       let p; try { p = JSON.parse(body); } catch (e) { return json(res, 400, { error: 'Bad JSON' }); }
-      const out = applyPatch(p); save();
+      // "Load demo neighbourhood" is an explicit, labelled action, so it may write sample records everywhere.
+      const staff = req.headers['x-hearth-staff'] === STAFF_CODE || p.demoLoad === true;
+      const { out, denied } = applyPatch(p, staff); save();
       broadcast({ rev: state.rev, patch: out }, p.client);
-      json(res, 200, { rev: state.rev });
+      json(res, 200, { rev: state.rev, denied });
     });
     return;
   }
@@ -152,6 +170,9 @@ function keepAlive() {
   setInterval(() => { fetch(base.replace(/\/$/, '') + '/api/health').catch(() => {}); }, 10 * 60 * 1000);
   console.log('keep-alive: pinging', base, 'every 10 min');
 }
+
+// save before Render stops or redeploys the service
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { console.log(sig, 'saving'); try { await save(); if (pg) await pg.end(); } finally { process.exit(0); } });
 
 load().then(() => server.listen(PORT, () => { console.log('Hearth on :' + PORT); keepAlive(); }))
   .catch(e => { console.error('startup failed', e); process.exit(1); });
