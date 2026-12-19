@@ -409,6 +409,29 @@
 </div></section>
 
 <!-- ===================== RESCUE: PLAN ===================== -->
+<section class="view" id="v-ops-news" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <h2 style="margin:0">Updates to residents</h2><p class="mute small" style="margin:6px 0 0;max-width:70ch">Keep people informed while teams work. Updates appear at the top of residents' home screens.</p>
+  <div class="on3">
+    <form class="on3-box" id="onForm">
+      <div class="on3-sec"><div class="on3-h"><span class="on-k">Start from what's happening now</span><span class="tiny mute">or write your own below</span></div><div id="onTpl" class="on3-sug"></div></div>
+      <div class="on3-sec on3-write">
+        <label class="on3-f"><span class="on-k">Headline</span><input id="onTitle" maxlength="70" placeholder="e.g. Road closed on Ridge Rd" autocomplete="off"></label>
+        <label class="on3-f"><span class="on-k">Details <em>optional</em></span><textarea id="onText" maxlength="500" rows="4" placeholder="What should people do? Where to go, what to avoid, how long it will last, who to call."></textarea><span class="tiny mute on3-c" id="onCount">0 / 500</span></label>
+      </div>
+      <div class="on3-sec on3-opts">
+        <div><span class="on-k">Who should see it</span><div class="on-seg" id="onToSeg"></div><select id="onTo" hidden><option value="">Everyone</option></select></div>
+        <div><span class="on-k">How urgent</span><div class="on-seg on-lv" id="onLvSeg"><button type="button" data-v="info"><i data-lucide="info"></i>Info</button><button type="button" data-v="warning" aria-pressed="true"><i data-lucide="siren"></i>Warning</button><button type="button" data-v="critical"><i data-lucide="triangle-alert"></i>Urgent</button></div><select id="onLevel" hidden><option value="info">Information</option><option value="warning" selected>Warning</option><option value="critical">Urgent</option></select></div>
+      </div>
+      <div class="on3-foot"><span class="tiny mute" id="onReach"></span><button class="hot" type="submit" id="onSend"><i data-lucide="send"></i>Send update</button></div>
+    </form>
+    <aside class="on3-side">
+      <span class="on-k">What residents will see</span>
+      <div class="on3-phone"><div class="on3-pbar"><span>Hearth</span><span>now</span></div><div id="onPrev" class="on3-prev"></div></div>
+      <span class="on-k" style="margin-top:22px">Sent</span><div id="onList"></div>
+    </aside>
+  </div>
+</div></section>
+
 <section class="view" id="v-ops-plan" hidden><div class="wrap" style="padding:22px 18px 48px">
   <h2>Resource planning</h2>
   <div class="grid g2">

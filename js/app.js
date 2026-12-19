@@ -141,12 +141,12 @@ function nearBlocked(coords) {
 const ROUTES = {
   welcome: { role: null }, me: { role: 'me' }, 'me-check': { role: 'me' }, 'me-help': { role: 'me' }, 'me-guides': { role: 'me' }, 'me-info': { role: 'me' },
   com: { role: 'com' }, 'com-homes': { role: 'com' }, 'com-res': { role: 'com' }, 'com-news': { role: 'com' },
-  ops: { role: 'ops' }, 'ops-roads': { role: 'ops' }, 'ops-plan': { role: 'ops' }
+  ops: { role: 'ops' }, 'ops-roads': { role: 'ops' }, 'ops-plan': { role: 'ops' }, 'ops-news': { role: 'ops' }
 };
 const SUB = {
   me: [['me', 'house', 'Home'], ['me-check', 'clipboard-check', 'Am I safe?'], ['me-help', 'map', 'Find help'], ['me-guides', 'book-open', 'Guides & assistant'], ['me-info', 'id-card', 'My card']],
   com: [['com', 'layout-dashboard', 'Overview'], ['com-homes', 'house', 'Households'], ['com-res', 'package', 'Shelters & supplies'], ['com-news', 'megaphone', 'Announcements']],
-  ops: [['ops', 'radar', 'Command'], ['ops-roads', 'construction', 'Roads'], ['ops-plan', 'scale', 'Resource planning']]
+  ops: [['ops', 'radar', 'Command'], ['ops-roads', 'construction', 'Roads'], ['ops-plan', 'scale', 'Resource planning'], ['ops-news', 'megaphone', 'Updates']]
 };
 let view = 'welcome';
 const staff = () => { try { return sessionStorage.getItem('hearth.staff') === '1'; } catch (e) { return window._staff; } };
@@ -190,7 +190,7 @@ function renderNow() {
   $('callNum').textContent = S.num; $('callLink').href = 'tel:' + S.num;
   document.querySelectorAll('.numTxt').forEach(e => e.textContent = S.num);
   document.querySelectorAll('.numLink').forEach(e => e.href = 'tel:' + S.num);
-  const R = { me: renderMe, 'me-check': renderCheck, 'me-help': renderHelp, 'me-guides': renderGuides, 'me-info': renderCard, com: renderCom, 'com-homes': renderHomes, 'com-res': renderRes, 'com-news': renderNews, ops: renderOps, 'ops-roads': renderRoads, 'ops-plan': renderPlan, welcome: renderWelcome }[view];
+  const R = { 'ops-news': renderOpsNews, me: renderMe, 'me-check': renderCheck, 'me-help': renderHelp, 'me-guides': renderGuides, 'me-info': renderCard, com: renderCom, 'com-homes': renderHomes, 'com-res': renderRes, 'com-news': renderNews, ops: renderOps, 'ops-roads': renderRoads, 'ops-plan': renderPlan, welcome: renderWelcome }[view];
   try { R && R(); } catch (e) { console.error(e); }
   ic();
 }
@@ -266,7 +266,7 @@ function lineChart(svg, series, o) {
    INDIVIDUAL
    ========================================================= */
 function newsHtml() {
-  return D().news.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 3).map(n => `<div class="news ${esc(n.level)}"><i data-lucide="megaphone"></i><div><b>${n.level === 'critical' ? 'Urgent: ' : ''}</b>${esc(n.text)}<div class="tiny mute">Community announcement · ${ago(n.createdAt)}</div></div></div>`).join('');
+  return D().news.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 3).map(n => `<div class="news ${esc(n.level)}"><i data-lucide="${n.from === 'rescue' ? 'siren' : 'megaphone'}"></i><div><b>${n.level === 'critical' ? 'Urgent: ' : ''}${n.title ? esc(n.title) : ''}</b>${n.title && n.text ? '<br>' : ''}${esc(n.text || '')}<div class="tiny mute">${n.from === 'rescue' ? 'Rescue team update' : 'Community announcement'}${n.zone ? ' · ' + esc(n.zone) : ''} · ${ago(n.createdAt)}</div></div></div>`).join('');
 }
 function renderMe() {
   $('meNews').innerHTML = newsHtml();
@@ -620,18 +620,43 @@ function renderCom() {
 
 let hhFilter = 'all', hhQ = '';
 $('hhSearch').addEventListener('input', () => { hhQ = $('hhSearch').value.toLowerCase(); renderHomes(); ic(); });
+let HHV = 'b';
 function renderHomes() {
   const F = [['all', 'All'], ['overdue', 'Overdue'], ['unchecked', 'Not checked'], ['needs', 'Needs help'], ['critical', 'Critical'], ['unreachable', 'Unreachable'], ['safe', 'Safe']];
-  $('hhFilters').innerHTML = F.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${hhFilter === k}">${l}</button>`).join('');
-  $('hhFilters').querySelectorAll('button').forEach(b => b.onclick = () => { hhFilter = b.dataset.f; renderHomes(); ic(); });
   const isOver = h => !h.lastCheck || Date.now() - h.lastCheck > 3 * 3600e3;
+  const cnt = k => k === 'all' ? D().households.length : k === 'overdue' ? D().households.filter(isOver).length : D().households.filter(h => h.status === k).length;
+  $('hhFilters').innerHTML = F.map(([k, l]) => { const n = cnt(k); return `<button type="button" data-f="${k}" aria-pressed="${hhFilter === k}"${n || k === 'all' ? '' : ' class="hf-0"'}>${l}<span class="hf-n${(k === 'critical' || k === 'overdue') && n ? ' hot' : ''}">${n}</span></button>`; }).join('');
+  $('hhFilters').querySelectorAll('button').forEach(b => b.onclick = () => { hhFilter = b.dataset.f; renderHomes(); ic(); });
   let hs = D().households.filter(h => hhFilter === 'all' || (hhFilter === 'overdue' ? isOver(h) : h.status === hhFilter)).filter(h => !hhQ || (h.label + ' ' + h.zone).toLowerCase().includes(hhQ));
   const rank = { critical: 0, unreachable: 1, needs: 2, unchecked: 3, safe: 4 };
-  hs = hs.map(h => ({ h, e: hhEta(h), v: HS.householdVulnerability(h) })).sort((a, b) => (rank[a.h.status] - rank[b.h.status]) || (a.e.hours - b.e.hours) || (b.v - a.v));
-  $('hhList').innerHTML = hs.length ? hs.map(({ h, e }) => `<div class="hh"><div><div class="row" style="gap:8px"><b>${esc(h.label)}</b><span class="pill">${esc(h.zone || 'No zone')}</span><span class="tiny ${isOver(h) ? '' : 'mute'}" style="${isOver(h) ? 'color:var(--hot);font-weight:700' : ''}">${h.lastCheck ? 'Checked ' + ago(h.lastCheck) : 'Never checked'}</span></div>
-      <div class="tags">${[h.people + ' people', h.elderly && 'Elderly', h.infant && 'Infant', h.disability && 'Disability', h.medicalPower && 'Medical equipment', h.alone && 'Lives alone', h.noHeat ? 'No heat' : h.powerOut ? 'Power out ' + h.hoursOff + ' h' : 'Heat on', h.lowFood && 'Low food', h.lowMeds && 'Low medicine'].filter(Boolean).map(t => `<span class="pill">${esc(t)}</span>`).join('')}${!e.heated ? `<span class="pill chip-c" style="--c:${e.hours <= 3 ? 'var(--crit)' : e.hours <= 12 ? 'var(--warn)' : 'var(--ok)'}">${e.medical ? 'Needs power now' : e.hours === 0 ? 'Unsafe now' : isFinite(e.hours) ? 'Unsafe in ' + e.hours + ' h' : 'Safe 72 h+'}</span>` : ''}</div></div>
-      <div class="row"><div class="statusbtns">${['safe', 'needs', 'unreachable', 'critical'].map(k => `<button type="button" data-h="${h.id}" data-s="${k}" style="--c:${STHEX[k]}" aria-pressed="${h.status === k}">${STATUS[k]}</button>`).join('')}</div><button type="button" class="ghost sm" data-edit="${h.id}" aria-label="Edit ${esc(h.label)}"><i data-lucide="pencil"></i></button></div></div>`).join('')
-    : '<div class="empty small">No households match. Add one with the button above.</div>';
+  // most urgent first: critical, then by how soon the home turns unsafe (no answer counts as urgent), safe homes last
+  const urg = x => x.h.status === 'critical' ? -2 : x.h.status === 'safe' ? 1e4 : x.h.status === 'unreachable' ? Math.min(2, x.e.hours) : (x.e.medical && !x.e.heated ? 0 : isFinite(x.e.hours) ? x.e.hours : 500);
+  hs = hs.map(h => ({ h, e: hhEta(h), v: HS.householdVulnerability(h) })).sort((a, b) => (urg(a) - urg(b)) || (rank[a.h.status] - rank[b.h.status]) || (b.v - a.v));
+  const ST = ['safe', 'needs', 'unreachable', 'critical'], LBL = { safe: 'Safe', needs: 'Needs help', unreachable: 'Unreachable', critical: 'Critical', unchecked: 'Not checked' };
+  const needs = h => [[h.elderly, 'Elderly', 'care', 'person-standing'], [h.infant, 'Infant', 'care', 'baby'], [h.disability, 'Disability', 'care', 'accessibility'], [h.medicalPower, 'Medical equipment', 'care', 'heart-pulse'], [h.alone, 'Lives alone', 'care', 'user'], [true, h.noHeat ? 'No heat' : h.powerOut ? 'Power out ' + h.hoursOff + ' h' : 'Heat on', h.noHeat || h.powerOut ? 'bad' : 'good', h.noHeat || h.powerOut ? 'zap-off' : 'flame'], [h.lowFood, 'Low food', 'bad', 'utensils'], [h.lowMeds, 'Low medicine', 'bad', 'pill']].filter(x => x[0]);
+  const eta = e => !e.heated ? `<span class="hn hn-${e.hours <= 3 ? 'bad' : 'care'}"><i data-lucide="timer"></i>${e.medical || e.hours === 0 ? 'Unsafe now' : isFinite(e.hours) ? 'Unsafe in ' + e.hours + ' h' : 'Safe 72 h+'}</span>` : '';
+  const chk = h => `<span class="hchk${isOver(h) ? ' late' : ''}"><i data-lucide="clock"></i>${h.lastCheck ? 'Checked ' + ago(h.lastCheck) : 'Never checked'}</span>`;
+  const seg = h => `<div class="hseg">${ST.map(k => `<button type="button" data-h="${h.id}" data-s="${k}" style="--c:${STHEX[k]}" aria-pressed="${h.status === k}">${LBL[k]}</button>`).join('')}</div>`;
+  const style = (() => { try { return 'table'; } catch (er) { return 'cards'; } })();
+  $('hhList').className = 'hh-' + style + ' hv-' + HHV;
+  $('hhList').innerHTML = !hs.length ? '<div class="empty small">No households match. Add one with the button above.</div>'
+    : style === 'table' ? `${HHV === 'b' ? '<div class="ht-head"><span>Location</span><span>Who lives here</span><span>Situation</span><span>Welfare check</span></div>' : '<div class="ht-head"><span>Location</span><span>Household</span><span>Welfare check</span></div>'}` + hs.map(({ h, e }) => `<div class="ht-row" style="--c:${STHEX[h.status]}">
+        <div class="ht-loc"><span class="ht-pin"><i data-lucide="map-pin"></i></span><div><b>${esc(h.label.replace('Sample: ', ''))}</b><small>${esc(h.zone || 'No zone')}${h.phone ? ' · ' + esc(h.phone) : ''}</small></div></div>
+        ${(() => { const N = needs(h), care = N.filter(x => x[2] === 'care'), bad = N.filter(x => x[2] === 'bad'), good = N.filter(x => x[2] === 'good');
+          const lvl = !e.heated && (e.medical || e.hours <= 3) ? 'now' : !e.heated && isFinite(e.hours) && e.hours <= 12 ? 'soon' : (h.lowFood || h.lowMeds) ? 'need' : h.status === 'unreachable' ? 'unr' : 'ok';
+          const head = { now: [e.medical || e.hours === 0 ? 'Unsafe now' : 'Unsafe in ' + e.hours + ' h', 'siren'], soon: ['Unsafe in ' + e.hours + ' h', 'timer'], need: ['Needs supplies', 'package'], unr: ['No answer at the door', 'door-closed'], ok: ['Doing OK', 'circle-check'] }[lvl];
+          const ppl = `<span class="hq hq-ppl"><i data-lucide="users"></i>${h.people} ${h.people > 1 ? 'people' : 'person'}</span>` + care.map(x => `<span class="hq hq-care"><i data-lucide="${x[3]}"></i>${esc(x[1])}</span>`).join('');
+          const top = `<span class="hq hq-top hq-${lvl}"><i data-lucide="${head[1]}"></i>${head[0]}</span>`;
+          const prob = bad.map(x => `<span class="hq hq-bad"><i data-lucide="${x[3]}"></i>${esc(x[1])}</span>`).join('') + good.map(x => `<span class="hq hq-good"><i data-lucide="${x[3]}"></i>${esc(x[1])}</span>`).join('');
+          return HHV === 'b'
+            ? `<div class="hq-col"><div class="hq-wrap">${ppl.split('</span>')[0]}</span></div>${care.length ? `<div class="hq-wrap">${ppl.slice(ppl.indexOf('</span>') + 7)}</div>` : ''}</div><div class="hq-col"><div class="hq-wrap">${top}</div>${prob ? `<div class="hq-wrap">${prob}</div>` : ''}</div>`
+            : `<div class="hq-box"><div class="hq-r"><span class="hq-k">People</span><div class="hq-wrap">${ppl}</div></div><div class="hq-r hq-r2"><span class="hq-k">Situation</span><div class="hq-wrap">${top}${prob}</div></div></div>`; })()}
+        <div class="ht-st">${seg(h)}<div class="row" style="gap:8px;justify-content:space-between">${chk(h)}<button type="button" class="ghost sm" data-edit="${h.id}" aria-label="Edit ${esc(h.label)}"><i data-lucide="pencil"></i></button></div></div></div>`).join('')
+    : hs.map(({ h, e }) => `<article class="hc" style="--c:${STHEX[h.status]}">
+        <header class="hc-top"><span class="hc-st"><i></i>${LBL[h.status] || h.status}</span>${chk(h)}<button type="button" class="ghost sm" data-edit="${h.id}" aria-label="Edit ${esc(h.label)}"><i data-lucide="pencil"></i></button></header>
+        <div class="hc-loc"><span class="ht-pin"><i data-lucide="map-pin"></i></span><div><b>${esc(h.label.replace('Sample: ', ''))}</b><small>${esc(h.zone || 'No zone')} zone${h.phone ? ` · <a href="tel:${esc(h.phone)}">${esc(h.phone)}</a>` : ''}</small></div></div>
+        <div class="hc-hh"><span class="hc-k">Household</span><div class="hc-n"><span class="hn"><i data-lucide="users"></i>${h.people} ${h.people > 1 ? 'people' : 'person'}</span>${needs(h).map(x => `<span class="hn hn-${x[2]}"><i data-lucide="${x[3]}"></i>${esc(x[1])}</span>`).join('')}${eta(e)}</div></div>
+        ${seg(h)}</article>`).join('');
   $('hhList').querySelectorAll('[data-s]').forEach(b => b.onclick = () => setStatus(b.dataset.h, b.dataset.s));
   $('hhList').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => homeDialog(D().households.find(h => h.id === b.dataset.edit)));
 }
@@ -730,6 +755,42 @@ $('addVolBtn').onclick = () => formDialog('Register volunteer', `<label>Nickname
 
 /* ---------- Announcements ---------- */
 $('newsForm').addEventListener('submit', e => { e.preventDefault(); D().news.push({ id: Store.uid(), text: $('newsText').value.trim(), level: $('newsLevel').value, createdAt: Date.now() }); $('newsText').value = ''; Store.commit(); toast('Posted to residents'); });
+// one-tap updates written from what's actually happening: teams on the way, closed roads, open shelters
+function opsSuggestions() {
+  const db = D(), out = [], nm = x => String(x || '').replace('Sample: ', '');
+  db.incidents.filter(i => (i.status === 'assigned' || i.status === 'enroute') && i.assignee).slice(0, 2).forEach(i => { const z = (db.households.find(h => h.label === i.locLabel) || {}).zone, who = i.assignee.name.split(' (')[0]; out.push({ ico: 'truck', k: 'Team moving', ti: `${who} heading to ${nm(i.locLabel) || 'a call'}`, t: `A rescue team is on the way to ${nm(i.locLabel) || 'a call'}. Please keep the road clear and move parked cars if you can. Do not follow the vehicle.`, zone: z || '', lv: 'info' }); });
+  db.roads.filter(r => r.status === 'blocked' && r.verified).slice(0, 2).forEach(r => out.push({ ico: 'octagon-x', k: 'Road closed', ti: `Road closed: ${nm(r.label)}`, t: `${nm(r.label)} is closed${r.note ? ' (' + r.note + ')' : ''}. Please use another route and only drive if you have to.`, zone: r.zone || '', lv: 'critical' }));
+  db.shelters.filter(x => x.open).slice(0, 2).forEach(x => out.push({ ico: 'house', k: 'Shelter open', ti: `${nm(x.name)} is open`, t: `Warming shelter open with ${Math.max(0, x.capacity - x.occupancy)} spaces free. Bring medicines, phone charger and warm layers. Pets on a lead are welcome.`, zone: '', lv: 'info' }));
+  out.push({ ico: 'shield-alert', k: 'Safety', ti: 'Stay indoors tonight', t: 'Travel is dangerous. Stay inside, keep one room warm, and check on neighbours by phone. Call the emergency number if anyone is in danger.', zone: '', lv: 'warning' });
+  return out.slice(0, 6);
+}
+const LVN = { info: 'Info', warning: 'Warning', critical: 'Urgent' }, LVI = { info: 'info', warning: 'siren', critical: 'triangle-alert' };
+const setLv = v => { $('onLevel').value = v; $('onLvSeg').querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === v)); onPreview(); };
+const setTo = z => { $('onTo').value = z; $('onToSeg').querySelectorAll('[data-z]').forEach(x => x.setAttribute('aria-pressed', x.dataset.z === z)); onPreview(); };
+function onPreview() {
+  const to = $('onTo').value, hs = to ? D().households.filter(h => h.zone === to) : D().households, n = hs.reduce((x, h) => x + h.people, 0);
+  const ti = $('onTitle').value.trim(), tx = $('onText').value.trim(), lv = $('onLevel').value;
+  $('onCount').textContent = $('onText').value.length + ' / 500';
+  $('onReach').innerHTML = `<i data-lucide="users"></i>Reaches ${to ? esc(to) : 'everyone'}: about ${n} people in ${hs.length} homes`;
+  $('onSend').disabled = !(ti || tx);
+  $('onPrev').innerHTML = ti || tx ? `<div class="news ${lv}"><i data-lucide="siren"></i><div><b>${lv === 'critical' ? 'Urgent: ' : ''}${esc(ti)}</b>${tx ? `<div class="on3-pt">${esc(tx)}</div>` : ''}<div class="tiny mute">Rescue team update${to ? ' · ' + esc(to) : ''} · just now</div></div></div>` : '<div class="on3-ph">Your update will appear here, exactly as residents see it.</div>';
+  ic();
+}
+function renderOpsNews() {
+  const zones = [...new Set(D().households.map(h => h.zone).filter(Boolean))], cur = $('onTo').value;
+  if (!$('onForm').dataset.b) { $('onForm').dataset.b = 1; $('onText').addEventListener('input', onPreview); $('onTitle').addEventListener('input', onPreview); $('onLvSeg').querySelectorAll('[data-v]').forEach(b => b.onclick = () => setLv(b.dataset.v)); }
+  $('onTo').innerHTML = '<option value="">Everyone</option>' + zones.map(z => `<option${z === cur ? ' selected' : ''}>${esc(z)}</option>`).join('');
+  $('onToSeg').innerHTML = [''].concat(zones).map(z => `<button type="button" data-z="${esc(z)}" aria-pressed="${z === cur}">${z ? esc(z) : 'Everyone'}</button>`).join('');
+  $('onToSeg').querySelectorAll('[data-z]').forEach(b => b.onclick = () => setTo(b.dataset.z));
+  const S2 = opsSuggestions();
+  $('onTpl').innerHTML = S2.map((x, k) => `<button type="button" class="on3-s lv-${x.lv}" data-k="${k}"><span class="on3-si"><i data-lucide="${x.ico}"></i></span><span><small>${esc(x.k)}</small><b>${esc(x.ti)}</b></span></button>`).join('');
+  $('onTpl').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = S2[+b.dataset.k]; $('onTitle').value = x.ti; $('onText').value = x.t; $('onTpl').querySelectorAll('[data-k]').forEach(y => y.classList.toggle('on', y === b)); setLv(x.lv); setTo(x.zone); });
+  const L = D().news.filter(n => n.from === 'rescue').sort((a, b) => b.createdAt - a.createdAt);
+  $('onList').innerHTML = L.length ? L.map(n => `<div class="on-post ${esc(n.level)}"><span class="on-ic"><i data-lucide="${LVI[n.level] || 'info'}"></i></span><div>${n.title ? `<b class="on3-lt">${esc(n.title)}</b>` : ''}${n.text ? `<p>${esc(n.text)}</p>` : ''}<div class="on-meta"><span class="on-lv">${LVN[n.level] || n.level}</span><span><i data-lucide="users"></i>${n.zone ? esc(n.zone) : 'Everyone'}</span><span><i data-lucide="clock"></i>${ago(n.createdAt)}</span></div></div><button type="button" class="ghost sm" data-odel="${n.id}" aria-label="Remove this update"><i data-lucide="trash-2"></i></button></div>`).join('') : '<div class="empty small">Nothing sent yet.</div>';
+  $('onList').querySelectorAll('[data-odel]').forEach(b => b.onclick = () => { D().news = D().news.filter(n => n.id !== b.dataset.odel); Store.commit(); });
+  onPreview();
+}
+$('onForm').addEventListener('submit', e => { e.preventDefault(); const ti = $('onTitle').value.trim(), t = $('onText').value.trim(); if (!ti && !t) return; D().news.push({ id: Store.uid(), title: ti, text: t, level: $('onLevel').value, zone: $('onTo').value, from: 'rescue', createdAt: Date.now() }); $('onTitle').value = ''; $('onText').value = ''; $('onTpl').querySelectorAll('.on').forEach(y => y.classList.remove('on')); Store.commit(); toast('Sent to residents'); onPreview(); });
 function renderNews() {
   $('newsList').innerHTML = D().news.length ? D().news.slice().sort((a, b) => b.createdAt - a.createdAt).map(n => `<div class="news ${esc(n.level)}"><i data-lucide="megaphone"></i><div style="flex:1">${esc(n.text)}<div class="tiny mute">${ago(n.createdAt)}</div></div><button type="button" class="ghost sm" data-del="${n.id}" aria-label="Delete announcement"><i data-lucide="trash-2"></i></button></div>`).join('') : '<div class="empty small">Nothing posted.</div>';
   $('newsList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { D().news = D().news.filter(n => n.id !== b.dataset.del); Store.commit(); });
