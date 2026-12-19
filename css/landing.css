@@ -384,3 +384,45 @@ body.hx-dark .hx-nav{background:rgba(30,38,66,.55)}
 body.hx-dark .hx-top{text-shadow:0 1px 14px rgba(8,14,28,.55)}
 .hx-top .hx-btn,.hx-top .hx-unit,.hx-top .hx-loc{text-shadow:none}
 .hx-loc,.hx-unit{background:var(--glass);border-color:var(--glass-b)}
+/* everything inherits the current palette, so nothing is left dark-on-dark or light-on-light */
+.landing{color:var(--ink)}
+.landing h3,.landing .how-steps h3,.landing .caps h3{color:var(--ink)}
+.landing .cap-k,.landing .frame-open,.landing .ln-foot a{color:var(--accent)}
+.story-steps li{color:var(--ink-3)}.story-steps li.on{color:var(--ink)}
+.how-steps li{opacity:.45}.how-steps li.on{opacity:1}
+.temp .num{color:var(--accent)!important}
+body.hx-dark .landing .temp.cold .num{color:#9CC6E4!important}
+/* sticky bar: solid enough that content scrolling underneath never shows through the text */
+.hx-nav.show{background:rgba(246,248,251,.9)}
+body.hx-dark .hx-nav.show{background:rgba(26,32,56,.9)}
+
+/* ================= colour that comes from the photo itself ================= */
+.landing{--hxa:var(--hx-acc-deep,#8A4A16)}
+body.hx-dark .landing{--hxa:var(--hx-acc-glow,#FFC98A)}
+/* wordmark: solid ink with a band of the photo's own colour sweeping through the letters */
+.hx-word-t{background:linear-gradient(100deg,var(--ink) 0%,var(--ink) 32%,var(--hxa) 44%,#F2A04C 50%,var(--hxa) 56%,var(--ink) 68%,var(--ink) 100%)!important;background-size:300% 100%!important;
+  -webkit-background-clip:text!important;background-clip:text!important;animation:flow 7s linear infinite!important;filter:drop-shadow(0 2px 14px rgba(255,255,255,.45))!important}
+body.hx-dark .hx-word-t{background-image:linear-gradient(100deg,var(--ink) 0%,var(--ink) 32%,var(--hxa) 44%,#FFE2B3 50%,var(--hxa) 56%,var(--ink) 68%,var(--ink) 100%)!important;filter:drop-shadow(0 3px 16px rgba(6,10,20,.55))!important}
+@keyframes flow{from{background-position:100% 50%}to{background-position:-200% 50%}}
+.hx-h1 em,.landing h2 em,.landing .ln-big em,.landing .final-h em{color:var(--hxa)!important}
+.fact:first-child b,.temp .num{color:var(--hxa)!important}
+.hx-sky .dot,.hx-when .dot{background:var(--hxa)}
+
+/* sections: the same photo, frosted, instead of a flat navy. Light scenes stay airy, dark scenes stay moody */
+.landing::after{background:linear-gradient(180deg,rgba(244,247,250,.5),rgba(236,241,246,.62))!important}
+.landing::before{filter:blur(28px) saturate(1.05) brightness(1.04)!important}
+body.hx-dark .landing::after{background:linear-gradient(180deg,rgba(12,16,26,.48),rgba(10,14,24,.6))!important}
+body.hx-dark .landing::before{filter:blur(28px) saturate(1.1) brightness(.82)!important}
+body.hx-dark[data-page=landing]{background:#161b26!important}
+.landing{--glass:rgba(255,255,255,.5);--glass-b:rgba(255,255,255,.72)}
+body.hx-dark .landing{--glass:rgba(12,18,30,.46);--glass-b:rgba(255,255,255,.14);--chip:rgba(255,255,255,.08)}
+body.hx-dark .landing .frame,body.hx-dark .landing .frame-bar,body.hx-dark .landing .prev-tabs{background:rgba(12,18,30,.5)!important}
+body.hx-dark .hx-nav.show{background:rgba(14,19,30,.88)!important}
+body.hx-dark .landing{--surface:rgba(12,18,30,.55);--surface-2:rgba(12,18,30,.45);--bg:rgba(10,14,24,.6)}
+/* every bit of text follows the palette */
+.landing h1,.landing h2,.landing h3,.landing h4,.landing b,.landing strong,.how-steps h3,.caps h3,.story-copy h2{color:var(--ink)}
+.landing p,.landing li,.landing cite,.landing .small{color:var(--ink-2)}
+.landing .label,.how-steps .label{color:var(--ink-3)!important}
+.sys .node text{fill:var(--ink)!important}.sys .node text.sub{fill:var(--ink-3)!important}
+.hx-temp b,.hx-temp span,.hx-temp small{color:#F3F6F8!important}
+.hx-btn.hx-p b,.hx-sos{color:#fff}

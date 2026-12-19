@@ -100,4 +100,4 @@ The free plan sleeps after 15 minutes without traffic. The server pings its own 
 **Static (no server):** any static host also works. Data then lives in the browser and syncs between tabs on the same device.
 
 ### Photo credits
-Hero photos are from Pexels (free licence): Oli Baumann, Dawid Zawiła, Kazım Torun, Chih-Mlng Huang, Azeen Shah, Annisa Rosalina, Madzery, SMEPictures, Mick Haupt and Farhan Al Gifari. The scene picks one from live conditions at your location: snow, rain, fog, clear or cloudy skies, and the temperature.
+Hero photos are from Pexels (free licence): Oli Baumann, Dawid Zawiła, Kazım Torun, Azeen Shah, Annisa Rosalina, Madzery, Mick Haupt, Farhan Al Gifari, Quang Nguyen Vinh and Lukas Hartmann. The scene picks one from live conditions at your location: snow, rain, fog, clear or cloudy skies, and the temperature.
