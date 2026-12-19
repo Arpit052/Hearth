@@ -863,3 +863,7 @@ body.hx-dark .sv2{--sv-ink:#F1F4F8;--sv-mute:rgba(241,244,248,.6);--sv-line:rgba
 .sv-dot{stroke:#fff;stroke-width:3;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3));transition:fill .4s}
 .sv-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font:600 11.5px var(--sans);color:var(--sv-mute)}
 .sv-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+.pv-empty{padding:42px 28px;text-align:center;border:1px dashed var(--line-2,rgba(0,0,0,.15));border-radius:14px}
+.pv-empty b{display:block;font:400 30px/1.1 var(--serif,Fraunces),serif;margin-bottom:8px}
+.pv-empty p{max-width:460px;margin:0 auto 14px}

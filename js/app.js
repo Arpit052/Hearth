@@ -76,18 +76,20 @@ async function loadWeather(force) {
 async function loadHospitals() {
   const a = area(), key = 'hearth.osm2.' + a.lat.toFixed(2) + ',' + a.lon.toFixed(2);
   const c = ls.get(key, null);
+  WX.osmFail = false;
   if (c) { WX.hospitals = c.h; WX.places = c.p; WX.hospLoaded = true; render(); return; }
   try {
     // hospitals, plus real public buildings that commonly open as warming centres
     const q = `[out:json][timeout:20];(nwr["amenity"="hospital"](around:30000,${a.lat},${a.lon});nwr["amenity"~"^(community_centre|library|townhall|social_centre)$"](around:10000,${a.lat},${a.lon});nwr["social_facility"="shelter"](around:15000,${a.lat},${a.lon}););out center 80;`;
-    const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-    if (!r.ok) throw new Error('osm');
-    const j = await r.json(), pos = e => ({ lat: e.lat || (e.center && e.center.lat), lon: e.lon || (e.center && e.center.lon) });
+    let j = null;
+    for (const ep of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) { try { const r = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); if (r.ok) { j = await r.json(); break; } } catch (er) {} }
+    if (!j) throw new Error('osm');
+    const pos = e => ({ lat: e.lat || (e.center && e.center.lat), lon: e.lon || (e.center && e.center.lon) });
     const KIND = { community_centre: 'Community centre', library: 'Library', townhall: 'Town hall', social_centre: 'Community centre' };
     WX.hospitals = j.elements.filter(e => e.tags && e.tags.amenity === 'hospital').map(e => ({ name: e.tags.name || 'Hospital', ...pos(e), phone: e.tags.phone || e.tags['contact:phone'], emergency: e.tags.emergency })).filter(h => h.lat);
     WX.places = j.elements.filter(e => e.tags && e.tags.name && e.tags.amenity !== 'hospital').map(e => ({ name: e.tags.name, kind: e.tags.social_facility === 'shelter' ? 'Shelter' : KIND[e.tags.amenity] || 'Public building', ...pos(e) })).filter(p => p.lat);
     ls.set(key, { h: WX.hospitals, p: WX.places });
-  } catch (e) { WX.hospitals = []; WX.places = []; }
+  } catch (e) { WX.hospitals = []; WX.places = []; WX.osmFail = true; }
   WX.hospLoaded = true; render();
 }
 const wcNow = () => WX.hours ? HS.windChill(WX.hours[0].temp, WX.hours[0].wind) : 32;

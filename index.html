@@ -46,7 +46,7 @@
   <div class="ln-bg" id="lnBg" aria-hidden="true"><i></i><i></i></div>
   <nav class="hx-nav" id="lnNav" aria-label="Main">
     <a class="logo" href="#welcome" aria-label="Hearth home"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#hx-mark"/></svg><b>Hearth</b></a>
-    <div class="hx-links"><button type="button" data-go="problem">The problem</button><button type="button" data-go="how">How it works</button><button type="button" data-go="platform">Platform</button><button type="button" data-go="preview">Preview</button></div>
+    <div class="hx-links"><button type="button" data-go="problem">The problem</button><button type="button" data-go="how">How it works</button><button type="button" data-go="platform">Platform</button></div>
     <button type="button" class="hx-btn hx-sos" data-sos>SOS</button>
     <a class="hx-btn hx-p" href="#me">Open Hearth</a>
   </nav>
@@ -64,7 +64,7 @@
           <button type="button" class="hx-when" id="hxWhen" aria-haspopup="dialog" aria-expanded="false" title="Change time zone"><b><span id="hxClock">–</span> <i id="hxTzS"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></b><span><span id="hxDay"></span> <span id="hxDate"></span><span id="hxCondS"></span></span><span id="hxTz" hidden></span><span id="skyTxt" hidden></span></button>
           <div class="hx-tzp" id="hxTzp" role="dialog" aria-label="Choose a time zone" hidden><input id="hxTzQ" type="search" placeholder="Search city or zone…" aria-label="Search time zones" autocomplete="off"><div class="hx-tzl" id="hxTzL" role="listbox"></div></div>
         </div>
-        <nav class="hx-links" aria-label="Sections"><button type="button" data-go="problem">The problem</button><button type="button" data-go="how">How it works</button><button type="button" data-go="platform">Platform</button><button type="button" data-go="preview">Preview</button></nav>
+        <nav class="hx-links" aria-label="Sections"><button type="button" data-go="problem">The problem</button><button type="button" data-go="how">How it works</button><button type="button" data-go="platform">Platform</button></nav>
         <div class="hx-acts">
           <button type="button" class="hx-loc" id="hxLoc" aria-label="Change your location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="hxLocName">Set your location</span></button>
           <div class="hx-unit" role="group" aria-label="Temperature unit"><button type="button" data-u="F">°F</button><button type="button" data-u="C">°C</button></div>
@@ -194,7 +194,7 @@
   </section>
 
   <!-- 5 · PREVIEW -->
-  <section class="ln-sec ln-prev" id="preview">
+  <section class="ln-sec ln-prev" id="preview" hidden>
     <div class="ln-wrap">
       <div class="prev-head"><div><p class="label">Product preview</p><h2 class="ln-mid reveal">The real interface, <em>live.</em></h2></div>
         <div class="prev-tabs" role="tablist" id="prevTabs"><button type="button" role="tab" data-p="me" aria-selected="true">Individual</button><button type="button" role="tab" data-p="com" aria-selected="false">Community</button><button type="button" role="tab" data-p="ops" aria-selected="false">Rescue</button><i class="prev-ind"></i></div></div>
