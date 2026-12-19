@@ -542,3 +542,107 @@ body[data-wx=rain] .hx-word .hx-word-t,body[data-wx=thunder] .hx-word .hx-word-t
 .hx-word-t{--rain:rgba(255,255,255,.55)}
 .hx-word[data-tone=dark] .hx-word-t{--rain:rgba(30,70,120,.4)}
 @keyframes bolt{0%,93%,96%,100%{opacity:1}94%,97%{opacity:.55}}
+
+/* ================= smoked glass: one material for every floating widget on the hero ================= */
+.hx-smoke{--s-fg:#F5F8FB;--s-2:rgba(245,248,251,.74);--s-3:rgba(245,248,251,.52);--s-line:rgba(255,255,255,.12);
+  background:linear-gradient(180deg,rgba(24,32,46,.52),rgba(14,20,32,.58));border:1px solid rgba(255,255,255,.14);color:var(--s-fg);text-shadow:none;
+  backdrop-filter:blur(24px) saturate(165%);-webkit-backdrop-filter:blur(24px) saturate(165%);box-shadow:0 26px 54px -30px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.09)}
+/* top-right now card */
+.hx-when.hx-smoke{padding:12px 16px 11px;border-radius:18px;gap:2px}
+.hx-when.hx-smoke .hx-clock b{font:600 32px/1 var(--sans);letter-spacing:-.035em;color:var(--s-fg)}
+.hx-when.hx-smoke .hx-clock span{color:var(--s-3);font-size:10.5px;letter-spacing:.14em}
+.hx-when.hx-smoke .hx-date{color:var(--s-2)!important;font:600 13.5px/1.35 var(--sans)!important}
+.hx-when.hx-smoke .hx-cond{color:var(--s-3)!important;font:600 12px/1.35 var(--sans)!important}
+.hx-when.hx-smoke .dot{width:6px;height:6px;background:var(--hx-acc-glow,#9FD0FF)!important;box-shadow:0 0 0 3px rgba(159,208,255,.18);animation:none}
+/* links, location, unit */
+.hx-bar .hx-links.hx-smoke{margin-left:0;padding:4px;border-radius:13px;gap:0}
+.hx-links.hx-smoke button{color:var(--s-2);opacity:1;font-weight:600;padding:8px 13px;border-radius:9px}
+.hx-links.hx-smoke button:hover{color:var(--s-fg);background:rgba(255,255,255,.1)}
+.hx-acts .hx-loc,.hx-acts .hx-unit{background:linear-gradient(180deg,rgba(24,32,46,.52),rgba(14,20,32,.58))!important;border:1px solid rgba(255,255,255,.14)!important;color:#F5F8FB!important;text-shadow:none!important;backdrop-filter:blur(24px) saturate(165%);-webkit-backdrop-filter:blur(24px) saturate(165%)}
+.hx-acts .hx-unit button{color:rgba(245,248,251,.7);opacity:1}
+.hx-acts .hx-unit button[aria-pressed=true]{background:#F5F8FB!important;color:#101826!important}
+.hx-acts .hx-p,.hx-acts .hx-p:hover{background:#F5F8FB!important;color:#101826!important}
+.hx-bar{border-top-color:rgba(255,255,255,.18)}
+/* temperature pill */
+.hx-temp{background:linear-gradient(180deg,rgba(24,32,46,.6),rgba(14,20,32,.66));border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(24px) saturate(165%);-webkit-backdrop-filter:blur(24px) saturate(165%);border-radius:18px;padding:12px 20px 12px 14px}
+.hx-temp b{font:600 30px/1 var(--sans)!important;letter-spacing:-.03em}
+.hx-temp-ic .wi{width:32px;height:32px}
+
+/* ================= forecast card ================= */
+.hx-wx.hx-smoke{padding:16px 18px 12px;border-radius:24px;max-width:350px}
+.wx-hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hx-wx .hx-place{display:inline-flex;align-items:center;gap:6px;color:var(--s-fg);font:700 13px var(--sans);text-decoration:none;max-width:78%;overflow:hidden}
+.hx-wx .hx-place svg{width:14px;height:14px;flex:none;opacity:.8}
+.hx-wx .hx-place span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-wx .hx-place:hover span{text-decoration:underline;text-underline-offset:3px}
+.wx-live{display:inline-flex;align-items:center;gap:6px;font:800 10px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--s-3)}
+.wx-live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--s-3)}
+.wx-live.on{color:#9BE3B7}.wx-live.on::before{background:#5FD08F;box-shadow:0 0 0 3px rgba(95,208,143,.2)}
+.wx-main{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 2px}
+.wx-t{font:300 64px/.9 var(--sans);letter-spacing:-.05em;color:var(--s-fg)}
+.wx-side{display:grid;justify-items:end;gap:2px;text-align:right}
+.wx-ic .wi{width:36px;height:36px;margin-bottom:2px}
+.wx-c{font:700 15px/1.2 var(--sans);color:var(--s-fg)}
+.wx-hl{font:600 12.5px var(--sans);color:var(--s-2)}
+.wx-feels{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 0!important;padding-bottom:12px;border-bottom:1px solid var(--s-line);font-size:12.5px!important;color:var(--s-2)!important}
+.hx-wx .hx-risk{background:transparent;border:0;padding:0;color:var(--s-2);font:700 10.5px var(--sans);letter-spacing:.1em;white-space:nowrap}
+.hx-wx .hx-risk i{width:7px;height:7px}
+/* warnings: quiet rows with a coloured edge */
+.hx-wx .hx-warn{margin:10px 0 0;gap:6px}
+.hx-wx .hx-warn li{background:rgba(255,255,255,.06)!important;border:0!important;border-left:3px solid var(--wc)!important;border-radius:10px;padding:8px 10px;color:var(--s-fg)!important}
+.hx-wx .hx-warn li svg{color:var(--wc)}
+.hx-wx .hx-warn li small{color:var(--s-2);opacity:1}
+.hx-wx .hx-warn .w-hi{--wc:#FF8A7A}.hx-wx .hx-warn .w-mid{--wc:#FFC46B}.hx-wx .hx-warn .w-lo{--wc:#A9BCD0}
+/* tabs with a sliding underline */
+.hx-wx .hx-tabs{position:relative;display:flex;gap:0;margin-top:12px;padding:0;border:0;border-bottom:1px solid var(--s-line);border-radius:0;background:none}
+.hx-wx .hx-tabs button{flex:1;padding:8px 0 9px;border-radius:0;background:none!important;color:var(--s-3)!important;font:700 12.5px var(--sans);letter-spacing:.02em}
+.hx-wx .hx-tabs button[aria-selected=true]{color:var(--s-fg)!important}
+.tab-ink{position:absolute;left:0;bottom:-1px;width:50%;height:2px;border-radius:2px;background:var(--hx-acc-glow,#9FD0FF);transition:transform .35s var(--ease)}
+.hx-tabs[data-on=d] .tab-ink{transform:translateX(100%)}
+/* hourly: clean columns, no boxes */
+.hx-wx .hx-hrs{gap:0;margin-top:8px;padding:4px 0 8px;scrollbar-width:none}
+.hx-wx .hx-hrs::-webkit-scrollbar{display:none}
+.hx-wx .hx-hr{flex:0 0 50px;border:0;border-radius:14px;padding:8px 0 7px;color:var(--s-3);font:600 11px var(--sans)}
+.hx-wx .hx-hr.now{background:rgba(255,255,255,.09);color:var(--s-fg)}
+.hx-wx .hx-hr .wi{width:22px;height:22px;margin:7px auto 6px}
+.hx-wx .hx-hr b{color:var(--s-fg);font:600 14.5px var(--sans)}
+.hx-wx .hx-hr small{color:#8FD0FF;font:700 10px var(--sans);margin-top:2px}
+/* 7-day */
+.hx-wx .hx-days{margin-top:6px}
+.hx-wx .hx-days li{grid-template-columns:42px 22px 30px 28px minmax(40px,1fr) 28px;border-bottom:1px solid var(--s-line);padding:7px 0;color:var(--s-2)}
+.hx-wx .hx-days .dc{display:none}
+.hx-wx .hx-days .dn{color:var(--s-fg);font:700 12.5px var(--sans)}
+.hx-wx .hx-days .dp{color:#8FD0FF}
+.hx-wx .hx-days .dt{color:var(--s-3)}.hx-wx .hx-days .dt.hi{color:var(--s-fg)}
+.hx-wx .hx-days .bar{background:rgba(255,255,255,.12)}
+.hx-wx .hx-days .bar i{background:linear-gradient(90deg,#7CC4FF,#B8D8FF 45%,#FFC46B)}
+/* weather icons get their own colours */
+.wi{color:#E9EEF4}
+.wi-sun,.wi-partly{color:#FFC75A}.wi-moon,.wi-pnight{color:#C9D7FF}.wi-rain,.wi-sleet{color:#7FCBFF}.wi-snow{color:#CFE8FF}.wi-thunder{color:#C3B2FF}.wi-fog,.wi-cloud{color:#DCE3EB}
+.hx-wx .wi-partly path:last-child,.hx-wx .wi-pnight path:last-child{color:#E9EEF4}
+
+/* ================= wordmark: crisp letters, weather drawn finely inside ================= */
+.hx-word .hx-word-t{filter:drop-shadow(0 1px 1px rgba(0,0,0,.18)) drop-shadow(0 6px 18px rgba(0,0,0,.12))!important}
+.hx-word[data-tone=light] .hx-word-t{filter:drop-shadow(0 1px 0 rgba(255,255,255,.6)) drop-shadow(0 6px 18px rgba(255,255,255,.25))!important}
+body[data-wx=rain] .hx-word .hx-word-t,body[data-wx=thunder] .hx-word .hx-word-t{
+  background-image:repeating-linear-gradient(110deg,transparent 0 22px,var(--drop) 22px 23.2px,transparent 23.2px 44px),linear-gradient(var(--ink),var(--ink))!important;
+  background-size:88px 176px,100% 100%!important;animation:rainflow 1.1s linear infinite!important}
+@keyframes rainflow{from{background-position:0 0,0 0}to{background-position:-32px 176px,0 0}}
+.hx-word .hx-word-t{--drop:rgba(150,200,255,.55)}
+.hx-word[data-tone=dark] .hx-word-t{--drop:rgba(40,90,150,.45)}
+body[data-wx=snow] .hx-word .hx-word-t{background-image:radial-gradient(circle,var(--dot) 0 1.1px,transparent 1.6px),radial-gradient(circle,var(--dot) 0 1.7px,transparent 2.2px),linear-gradient(var(--ink),var(--ink))!important}
+body[data-wx=cloud] .hx-word .hx-word-t{background-image:radial-gradient(ellipse 22% 55% at 20% 45%,var(--soft),transparent 70%),radial-gradient(ellipse 18% 45% at 62% 60%,var(--soft),transparent 70%),linear-gradient(var(--ink),var(--ink))!important}
+body[data-wx=fog] .hx-word .hx-word-t{background-image:repeating-linear-gradient(180deg,transparent 0 16px,var(--soft) 16px 22px,transparent 22px 40px),linear-gradient(var(--ink),var(--ink))!important}
+body[data-wx=night] .hx-word .hx-word-t{background-image:radial-gradient(circle,var(--dot) 0 .9px,transparent 1.4px),radial-gradient(circle,var(--dot) 0 1.4px,transparent 1.9px),linear-gradient(var(--ink),var(--ink))!important}
+.hx-word-t{--soft:rgba(255,255,255,.22)}
+.hx-word[data-tone=dark] .hx-word-t{--soft:rgba(70,100,150,.28);--dot:rgba(40,80,130,.5)}
+/* hero card in the same smoked glass, so every surface on the hero is one material */
+.hx-card.hx-smoke{--ink:#F5F8FB;--ink-2:rgba(245,248,251,.8);--ink-3:rgba(245,248,251,.58);--rule:rgba(255,255,255,.16);--hxa:var(--hx-acc-glow,#FFC98A);color:#F5F8FB;border-radius:26px}
+.hx-card.hx-smoke .hx-h1,.hx-card.hx-smoke .hx-trust b{color:#F5F8FB!important}
+.hx-card.hx-smoke .hx-lead,.hx-card.hx-smoke .hx-trust{color:rgba(245,248,251,.78)!important}
+.hx-card.hx-smoke .hx-tag{border-color:rgba(255,255,255,.2);color:rgba(245,248,251,.85)}
+.hx-card.hx-smoke .hx-p,.hx-card.hx-smoke .hx-p:hover{background:#F5F8FB;color:#101826}
+.hx-card.hx-smoke .hx-o{color:#F5F8FB;border-color:rgba(255,255,255,.28)}
+.hx-card.hx-smoke .hx-o:hover{background:rgba(255,255,255,.1);color:#F5F8FB}
+.hx-word[data-tone=light] .hx-word-t{filter:drop-shadow(0 1px 0 rgba(255,255,255,.55))!important}
+.hx-word[data-tone=dark] .hx-word-t{filter:drop-shadow(0 1px 1px rgba(0,0,0,.25)) drop-shadow(0 4px 12px rgba(0,0,0,.18))!important}

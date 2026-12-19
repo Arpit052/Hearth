@@ -57,14 +57,14 @@ function renderLive() {
   const r = H.risk(), hrs = H.WX.hours, now = hrs[0], wc = H.HS.windChill(now.temp, now.wind), a = H.area(), fb = H.HS.frostbiteMinutes ? H.HS.frostbiteMinutes(wc) : null;
   const C = ['#5BB98C', '#D9B44A', '#E8833A', '#E5484D'][r.level], k = kindOf(now.code, isNight(Date.now())), cond = WMO[now.code] || (now.snow > 0 ? 'Snow' : 'Cloudy');
   $('hxTemp').textContent = H.T(now.temp); $('hxCond').textContent = cond; $('hxSrc').textContent = H.WX.live ? 'Now · live' : 'Now · sample'; $('hxTempIc').innerHTML = ico(k);
-  $('hxPlace').textContent = a.name; $('hxLive').textContent = H.WX.live ? 'live · Open-Meteo' : 'sample data';
+  $('hxPlaceT').textContent = a.name; $('hxLive').textContent = H.WX.live ? 'Live' : 'Sample'; $('hxLive').classList.toggle('on', !!H.WX.live);
   $('hxLocName').textContent = `${a.name.split(',')[0]} · ${H.T(now.temp)}${H.WX.live ? '' : ' (sample)'}`;
   $('hxNowIc').innerHTML = ico(k); $('hxNowT').textContent = deg(now.temp); $('hxNowC').textContent = cond;
   const d0 = H.WX.days && H.WX.days[0];
-  $('hxFeels').textContent = `Feels like ${H.T(wc)} · wind ${H.W(now.wind)}` + (d0 ? ` · H ${deg(d0.max)}  L ${deg(d0.min)}` : '');
-  const rk = $('hxRisk'); rk.style.setProperty('--c', C); rk.querySelector('span').textContent = fb ? `Frostbite in ${fb} min` : r.name + ' risk';
+  $('hxFeels').textContent = `Feels like ${H.T(wc)} · Wind ${H.W(now.wind)}`; $('hxHL').textContent = d0 ? `H ${deg(d0.max)}  ·  L ${deg(d0.min)}` : '';
+  const rk = $('hxRisk'); rk.style.setProperty('--c', C); rk.querySelector('span').textContent = fb ? `Frostbite ${fb} min` : r.name + ' risk';
   $('hxWarn').innerHTML = warnings().map(w => `<li class="w-${w.lvl}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18v.01"/></svg><span><b>${H.esc(w.text)}</b><small>${H.esc(w.sub)}</small></span></li>`).join('');
-  $('hxHrs').innerHTML = hrs.slice(0, 24).map((h, i) => `<div class="hx-hr">${i ? new Date(h.t).toLocaleTimeString(undefined, { hour: 'numeric' }) : 'Now'}${ico(kindOf(h.code, isNight(h.t)))}<b>${deg(h.temp)}</b><small>${h.pop != null && h.pop >= 10 ? h.pop + '%' : '&nbsp;'}</small></div>`).join('');
+  $('hxHrs').innerHTML = hrs.slice(0, 24).map((h, i) => `<div class="hx-hr${i ? '' : ' now'}">${i ? new Date(h.t).toLocaleTimeString(undefined, { hour: 'numeric' }).replace(/\s?([AP])M/i, (m, x) => x.toLowerCase() === 'a' ? 'a' : 'p') : 'Now'}${ico(kindOf(h.code, isNight(h.t)))}<b>${deg(h.temp)}</b><small>${h.pop != null && h.pop >= 10 ? h.pop + '%' : '&nbsp;'}</small></div>`).join('');
   const days = H.WX.days || [];
   if (days.length) {
     const lo = Math.min(...days.map(d => d.min)), hi = Math.max(...days.map(d => d.max)), span = Math.max(1, hi - lo);
@@ -76,7 +76,7 @@ function renderLive() {
 }
 function bindForecastTabs() {
   document.querySelectorAll('.hx-tabs [data-fc]').forEach(b => b.onclick = () => { fcTab = b.dataset.fc;
-    document.querySelectorAll('.hx-tabs [data-fc]').forEach(x => x.setAttribute('aria-selected', x === b)); $('hxHrs').hidden = fcTab !== 'h'; $('hxDays').hidden = fcTab !== 'd'; });
+    document.querySelectorAll('.hx-tabs [data-fc]').forEach(x => x.setAttribute('aria-selected', x === b)); b.parentNode.dataset.on = fcTab; $('hxHrs').hidden = fcTab !== 'h'; $('hxDays').hidden = fcTab !== 'd'; });
 }
 let prevTab = 'me';
 function renderPreview() {

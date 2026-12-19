@@ -1,5 +1,5 @@
 // Hearth service worker: the app, guides and your saved data keep working with no signal.
-const C = 'hearth-v14';
+const C = 'hearth-v15';
 const SHELL = ['./', 'index.html', 'css/app.css', 'css/components.css', 'css/ui.css', 'css/landing.css', 'js/science.js', 'js/store.js', 'js/content.js', 'js/app.js', 'js/landing.js', 'js/scene.js', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'js/map.js', 'css/map.css', 'vendor/lucide.min.js', 'vendor/gsap.min.js', 'vendor/ScrollTrigger.min.js', 'vendor/SplitText.min.js', 'manifest.webmanifest', 'icon.svg', 'fonts/fraunces-latin-300-normal.woff2', 'fonts/fraunces-latin-300-italic.woff2', 'fonts/fraunces-latin-400-normal.woff2', 'fonts/fraunces-latin-400-italic.woff2', 'fonts/fraunces-latin-500-normal.woff2', 'fonts/fraunces-latin-500-italic.woff2', 'fonts/fraunces-latin-600-normal.woff2', 'fonts/fraunces-latin-600-italic.woff2', 'fonts/manrope-latin-400-normal.woff2', 'fonts/manrope-latin-500-normal.woff2', 'fonts/manrope-latin-600-normal.woff2', 'fonts/manrope-latin-700-normal.woff2', 'fonts/manrope-latin-800-normal.woff2', 'fonts/geist-mono-latin-500-normal.woff2'];
 const TILES = 'hearth-tiles-v1';
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
