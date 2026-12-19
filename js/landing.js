@@ -12,10 +12,10 @@ else document.documentElement.classList.add('no-motion');
 /* ---------- conditions, warnings and forecast ---------- */
 function paintUnit() { const u = $('unit').value; document.querySelectorAll('.hx-unit [data-u]').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === u)); }
 function clock() {
-  const d = new Date(), t = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }), z = d.toLocaleTimeString(undefined, { timeZoneName: 'short' }).split(' ').pop();
+  const d = new Date(), t = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), z = d.toLocaleTimeString(undefined, { timeZoneName: 'short' }).split(' ').pop();
   $('hxClock').textContent = t; $('hxTz').textContent = /GMT|UTC/.test(z) ? 'local time' : z;
-  $('hxDay').textContent = d.toLocaleDateString(undefined, { weekday: 'long' });
-  $('hxDate').textContent = d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  $('hxDay').textContent = d.toLocaleDateString(undefined, { weekday: 'short' });
+  $('hxDate').textContent = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 const WMO = { 0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Fog', 48: 'Freezing fog', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle', 56: 'Freezing drizzle', 57: 'Freezing drizzle',
   61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain', 71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains', 80: 'Rain showers', 81: 'Rain showers', 82: 'Violent showers',
@@ -39,7 +39,7 @@ const deg = f => H.T(f).replace(/[FC]$/, '');
 // Warnings like a weather app's: official alerts first, then what the forecast says is coming in the next 48 hours.
 function warnings() {
   const out = [], hrs = H.WX.hours.slice(0, 48);
-  const hh = d => d.toLocaleTimeString(undefined, { hour: 'numeric' }).replace(/\s?([AP])M/i, (m, x) => ' ' + x.toLowerCase() + 'm');
+  const hh = d => d.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }).replace(/\s?([AP])M/i, (m, x) => ' ' + x.toLowerCase() + 'm');
   const when = t => { const d = new Date(t), n = new Date(), tm = new Date(n); tm.setDate(n.getDate() + 1);
     const day = d.toDateString() === n.toDateString() ? (d.getHours() >= 18 ? 'Tonight' : 'Today') : d.toDateString() === tm.toDateString() ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long' });
     return t <= Date.now() + 36e5 ? 'Starting now' : `${day} from ${hh(d)}`; };
@@ -59,9 +59,9 @@ function renderLive() {
   if (!H.WX.hours) return;
   const r = H.risk(), hrs = H.WX.hours, now = hrs[0], wc = H.HS.windChill(now.temp, now.wind), a = H.area(), fb = H.HS.frostbiteMinutes ? H.HS.frostbiteMinutes(wc) : null;
   const C = ['#5BB98C', '#D9B44A', '#E8833A', '#E5484D'][r.level], k = kindOf(now.code, isNight(Date.now())), cond = WMO[now.code] || (now.snow > 0 ? 'Snow' : 'Cloudy');
-  $('hxTemp').textContent = H.T(now.temp); $('hxCond').textContent = cond; $('hxSrc').textContent = H.WX.live ? 'Now · live' : 'Now · sample'; $('hxTempIc').innerHTML = ico(k);
+  $('hxCondS').textContent = ' · ' + cond.toLowerCase();
   $('hxPlaceT').textContent = a.name; $('hxLive').textContent = H.WX.live ? 'Live' : 'Sample'; $('hxLive').classList.toggle('on', !!H.WX.live);
-  $('hxLocName').textContent = `${a.name.split(',')[0]} · ${H.T(now.temp)}${H.WX.live ? '' : ' (sample)'}`;
+  $('hxLocName').textContent = a.name.split(',')[0] + (H.WX.live ? '' : ' (sample)');
   // ---- Frost Line card ----
   const d0 = H.WX.days && H.WX.days[0], night = isNight(Date.now()), fk = H.WX.live ? kindOf(now.code, night) : 'snow';
   const mode = { sun: 'clear', partly: 'clear', moon: 'night', pnight: 'night', cloud: 'cloud', rain: 'rain', sleet: 'rain', thunder: 'storm', snow: 'snow', fog: 'fog' }[fk] || 'cloud';
@@ -156,9 +156,40 @@ const FLFX = (() => {
 // the card's window shows the hero's own photo, and its glass takes the photo's colour
 function flPhoto(p) { if (!p) return; const ph = $('flPh'), bp = $('flBp'); if (!ph) return;
   const css = `url(${p.src})`; bp.style.backgroundImage = css; ph.style.backgroundImage = css; ph.style.transform = p.flip ? 'scaleX(-1)' : ''; ph.style.backgroundPosition = `center ${Math.round((p.focus || .55) * 100 - 25)}%`;
-  const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
-    const L = Math.max(r, gg, b) / 64 || 1, s = 30 / L, t = [r / 64 * s * 1.05 + 6, gg / 64 * s * 1.05 + 9, b / 64 * s * 1.1 + 14].map(v => Math.round(Math.min(60, v))); $('flCard').style.setProperty('--tint', t.join(',')); } catch (e) {} }; im.src = p.src; }
+  hxPalette(p.src); }
 window.addEventListener('hearth:photo', e => flPhoto(e.detail));
+// ---- colours from the photo itself ----
+// glass tint: the photo's own average hue, pushed dark so white text always reads (>= 7:1).
+// accents: the photo's strongest hues, lifted to a light, saturated tone so they read on that dark glass.
+// a mostly grey photo falls back to the weather's own colour, so nothing turns muddy.
+const WXACC = { snow: [200, 85], rain: [205, 80], thunder: [265, 75], fog: [205, 25], cloud: [210, 45], sun: [40, 90], night: [230, 70] };
+function hsl2rgb(h, s, l) { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [f(0), f(8), f(4)].map(v => Math.round(v * 255)); }
+function rgb2hsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s = 0;
+  if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; } return [h, s * 100, l * 100]; }
+const palCache = {};
+function hxPalette(src) {
+  const apply = P => { const R = document.documentElement.style; R.setProperty('--hx-tint', P.tint); R.setProperty('--hx-a1', P.a[0]); R.setProperty('--hx-a2', P.a[1]); R.setProperty('--hx-a3', P.a[2]); R.setProperty('--hx-scrim', P.scrim); R.setProperty('--hx-scrim2', P.scrim2);
+    const card = $('flCard'); if (card) card.style.setProperty('--tint', P.tint); };
+  const key = src + '|' + (document.body.dataset.wx || ''); if (palCache[key]) return apply(palCache[key]);
+  const im = new Image(); im.onload = () => { try {
+    const N = 32, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data;
+    let r = 0, gg = 0, b = 0, Lbl = 0, nbl = 0, Ltop = 0, ntop = 0; const bins = new Array(24).fill(0), sat = new Array(24).fill(0);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, R = d[i], G = d[i + 1], B = d[i + 2]; r += R; gg += G; b += B; const L = (.2126 * R + .7152 * G + .0722 * B) / 255;
+      if (x < N * .5 && y > N * .45) { Lbl += L; nbl++; } if (y < N * .16) { Ltop += L; ntop++; }
+      const [h, s, l] = rgb2hsl(R, G, B); if (s > 18 && l > 12 && l < 92) { const w = (s / 100) * (1 - Math.abs(l - 55) / 60); const k = Math.floor(h / 15) % 24; bins[k] += w; sat[k] += s * w; } }
+    const n = N * N; r /= n; gg /= n; b /= n;
+    const [th, ts] = rgb2hsl(r, gg, b), tint = hsl2rgb(th, Math.min(32, ts * .9 + 6), 13).join(',');
+    const order = bins.map((v, k) => [v, k]).sort((A, B) => B[0] - A[0]), total = bins.reduce((A, v) => A + v, 0);
+    const wx = WXACC[document.body.dataset.wx] || WXACC.cloud, light = (h, s) => `hsl(${Math.round(h)} ${Math.round(Math.max(45, Math.min(85, s)))}% 80%)`;
+    const picks = []; for (const [v, k] of order) { if (v < total * .08 || picks.length >= 2) break; const h = k * 15 + 7.5; if (picks.every(p => Math.min(Math.abs(p - h), 360 - Math.abs(p - h)) > 30)) picks.push(h); }
+    const colorful = total > n * .025;
+    const a1 = colorful && picks[0] != null ? light(picks[0], sat[order[0][1]] / (bins[order[0][1]] || 1) + 15) : light(wx[0], wx[1]);
+    const a2 = a1 === light(wx[0], wx[1]) ? `hsl(${Math.round((wx[0] + 22) % 360)} ${Math.max(40, wx[1] - 15)}% 86%)` : light(wx[0], wx[1]);
+    const a3 = colorful && picks[1] != null ? light(picks[1], 70) : light((wx[0] + 40) % 360, Math.max(40, wx[1] - 10));
+    const lb = nbl ? Lbl / nbl : .5, lt = ntop ? Ltop / ntop : .5;
+    const P = { tint, a: [a1, a2, a3], scrim: Math.max(.5, Math.min(.9, .38 + lb * .8)).toFixed(2), scrim2: Math.max(.2, Math.min(.6, .12 + lt * .55)).toFixed(2) };
+    palCache[key] = P; apply(P); } catch (e) {} }; im.src = src; }
+new MutationObserver(() => { const p = window.HearthScene && window.HearthScene.photo && window.HearthScene.photo(); if (p) hxPalette(p.src); }).observe(document.body, { attributes: true, attributeFilter: ['data-wx'] });
 function bindFlCard() {
   const card = $('flCard'); if (!card) return; const tg = $('flTg'), scr = $('flScr');
   const setMin = m => { card.classList.toggle('fl-min', m); tg.setAttribute('aria-expanded', String(!m)); tg.setAttribute('aria-label', m ? 'Expand weather panel' : 'Collapse weather panel'); tg.title = m ? 'Expand' : 'Collapse'; try { localStorage.setItem('hearth.flMin', m ? '1' : '0'); } catch (e) {} FLFX.upd(); };
