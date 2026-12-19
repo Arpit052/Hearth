@@ -328,6 +328,30 @@
 </div></section>
 
 <!-- ===================== COMMUNITY: OVERVIEW ===================== -->
+<section class="view" id="v-me-upd" hidden><div class="wrap" style="padding:22px 18px 48px">
+  <h2>Updates</h2>
+  <p class="mute" style="max-width:68ch;margin-top:-6px">News from rescue teams and coordinators near <b id="updArea">you</b>, and a direct line to the rescue team.</p>
+  <div class="grid g2 upd">
+    <div class="card"><div class="row between"><h3>Updates near you</h3><span class="tiny mute" id="updCount"></span></div><div id="updList"></div></div>
+    <div class="grid" style="gap:16px;align-content:start">
+      <div class="card upd-contact">
+        <h3>Contact the rescue team</h3>
+        <p class="small mute" style="margin:4px 0 14px">If anyone is in danger right now, call. For anything else, send a message here: it goes straight to the rescue team's queue with your location.</p>
+        <div class="upd-call"><a class="upd-btn hot" id="updCall" href="tel:911"><i data-lucide="phone"></i><span>Call 911</span></a><a class="upd-btn" id="updSms" href="sms:911"><i data-lucide="message-square"></i><span>Text 911</span></a></div>
+        <p class="tiny mute" id="updSmsNote" style="margin:8px 0 0"></p>
+        <form id="updForm" class="upd-form">
+          <span class="on-k" style="margin-top:18px">Quick message</span>
+          <div class="upd-quick" id="updQuick"></div>
+          <label class="sr-only" for="updText">Your message</label>
+          <textarea id="updText" rows="3" maxlength="300" placeholder="Or write your own: what is happening, how many people, anything they should know."></textarea>
+          <div class="row between upd-foot"><label class="upd-gps"><input type="checkbox" id="updGps"> Add my exact GPS location</label><button class="hot" type="submit" id="updSend"><i data-lucide="send"></i>Send to rescue team</button></div>
+          <p class="small" id="updErr" role="alert" style="margin:6px 0 0;color:var(--crit)"></p>
+        </form>
+      </div>
+      <div class="card"><div class="row between"><h3>My messages and requests</h3><span class="tiny mute">Live status</span></div><div id="updMine"></div></div>
+    </div>
+  </div>
+</div></section>
 <section class="view" id="v-com" hidden><div class="wrap" style="padding:22px 18px 48px">
   <div class="row between"><div><h2 style="margin:0">Community overview</h2><p class="mute small" style="margin:4px 0 0" id="comSub"></p></div><div class="row" style="gap:8px"><button type="button" class="ghost sm" id="comReset" data-practice hidden><i data-lucide="rotate-ccw"></i>Reset practice data</button><a href="#com-homes"><button type="button" class="soft sm"><i data-lucide="list-checks"></i>Run welfare checks</button></a></div></div>
   <div class="com-intro" id="comIntro"><div><b>What is a community in Hearth?</b><p class="small">One neighbourhood, village, housing society or building, run by a <b>coordinator</b>: a ward officer, resident welfare association, NGO or local fire station volunteer. Staff sign in with a code.</p></div>
@@ -504,8 +528,7 @@
   <p id="areaWhy" style="margin:0" hidden>Hearth shows the forecast, help requests, shelters and rescue updates for the place you choose, so people in other towns never get your alerts and you never get theirs.</p>
   <div class="row"><input id="areaQ" placeholder="Town or city" style="flex:1" autocomplete="off" aria-label="Town or city"><button type="submit"><i data-lucide="search"></i>Search</button></div>
   <button type="button" class="soft" id="areaGps"><i data-lucide="locate-fixed"></i>Use my location</button>
-  <div class="results" id="areaResults" style="display:grid;gap:6px"></div>
-  <button type="button" class="ghost" id="areaDemo" hidden><i data-lucide="map-pin"></i>Just trying it? Use the demo city: Duluth, Minnesota</button></div></form></dialog>
+  <div class="results" id="areaResults" style="display:grid;gap:6px"></div></div></form></dialog>
 
 <script src="vendor/lucide.min.js"></script>
 <script src="vendor/maplibre-gl.js"></script>

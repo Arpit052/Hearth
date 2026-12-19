@@ -139,12 +139,12 @@ function nearBlocked(coords) {
 
 /* ---------- routing ---------- */
 const ROUTES = {
-  welcome: { role: null }, me: { role: 'me' }, 'me-check': { role: 'me' }, 'me-help': { role: 'me' }, 'me-guides': { role: 'me' }, 'me-info': { role: 'me' },
+  welcome: { role: null }, me: { role: 'me' }, 'me-check': { role: 'me' }, 'me-help': { role: 'me' }, 'me-guides': { role: 'me' }, 'me-info': { role: 'me' }, 'me-upd': { role: 'me' },
   com: { role: 'com' }, 'com-homes': { role: 'com' }, 'com-res': { role: 'com' }, 'com-news': { role: 'com' },
   ops: { role: 'ops' }, 'ops-roads': { role: 'ops' }, 'ops-plan': { role: 'ops' }, 'ops-news': { role: 'ops' }
 };
 const SUB = {
-  me: [['me', 'house', 'Home'], ['me-check', 'clipboard-check', 'Am I safe?'], ['me-help', 'map', 'Find help'], ['me-guides', 'book-open', 'Guides & assistant'], ['me-info', 'id-card', 'My card']],
+  me: [['me', 'house', 'Home'], ['me-upd', 'radio-tower', 'Updates'], ['me-check', 'clipboard-check', 'Am I safe?'], ['me-help', 'map', 'Find help'], ['me-guides', 'book-open', 'Guides & assistant'], ['me-info', 'id-card', 'My card']],
   com: [['com', 'layout-dashboard', 'Overview'], ['com-homes', 'house', 'Households'], ['com-res', 'package', 'Shelters & supplies'], ['com-news', 'megaphone', 'Announcements']],
   ops: [['ops', 'radar', 'Command'], ['ops-roads', 'construction', 'Roads'], ['ops-plan', 'scale', 'Resource planning'], ['ops-news', 'megaphone', 'Updates']]
 };
@@ -171,9 +171,9 @@ function route() {
   document.querySelectorAll('.roles a').forEach(a => a.toggleAttribute('aria-current', a.dataset.role === role));
   const sub = SUB[role];
   $('subnav').hidden = !sub;
-  if (sub) $('subnavIn').innerHTML = sub.map(([h, i, t]) => `<a href="#${h}" ${h === v ? 'aria-current="page"' : ''}><i data-lucide="${i}"></i>${t}</a>`).join('');
+  if (sub) $('subnavIn').innerHTML = sub.map(([h, i, t]) => `<a href="#${h}" ${h === v ? 'aria-current="page"' : ''}><i data-lucide="${i}"></i>${t}${h === 'me-upd' ? '<b class="sn-n" id="updBadge" style="display:none"></b>' : ''}</a>`).join('');
   document.documentElement.style.setProperty('--topH', $('top').offsetHeight + 'px');
-  render(); window.scrollTo(0, 0); enter(v); moveRind();
+  render(); updBadgeNow(); window.scrollTo(0, 0); enter(v); moveRind();
 }
 let pendingRoute = null, hintDone = false;
 // on the public demo, the sign-in screen tells judges and testers the two codes (the server only shares them while they are the defaults)
@@ -207,11 +207,11 @@ function renderNow() {
   $('callNum').textContent = S.num; $('callLink').href = 'tel:' + S.num;
   document.querySelectorAll('.numTxt').forEach(e => e.textContent = S.num);
   document.querySelectorAll('.numLink').forEach(e => e.href = 'tel:' + S.num);
-  const R = { 'ops-news': renderOpsNews, me: renderMe, 'me-check': renderCheck, 'me-help': renderHelp, 'me-guides': renderGuides, 'me-info': renderCard, com: renderCom, 'com-homes': renderHomes, 'com-res': renderRes, 'com-news': renderNews, ops: renderOps, 'ops-roads': renderRoads, 'ops-plan': renderPlan, welcome: renderWelcome }[view];
+  const R = { 'ops-news': renderOpsNews, me: renderMe, 'me-check': renderCheck, 'me-help': renderHelp, 'me-guides': renderGuides, 'me-info': renderCard, 'me-upd': renderUpdates, com: renderCom, 'com-homes': renderHomes, 'com-res': renderRes, 'com-news': renderNews, ops: renderOps, 'ops-roads': renderRoads, 'ops-plan': renderPlan, welcome: renderWelcome }[view];
   try { R && R(); } catch (e) { console.error(e); }
   ic();
 }
-Store.onChange(src => { render(); if (src === 'remote' && view.startsWith('ops')) { const n = D().incidents.filter(i => i.status === 'new').length; if (n > (render.lastNew || 0)) toast('New incident received'); render.lastNew = n; } });
+Store.onChange(src => { render(); updBadgeNow(); if (src === 'remote' && view.startsWith('ops')) { const n = D().incidents.filter(i => i.status === 'new').length; if (n > (render.lastNew || 0)) toast('New incident received'); render.lastNew = n; } });
 
 /* ---------- settings ---------- */
 $('unit').value = S.unit; $('num').value = S.num;
@@ -241,15 +241,14 @@ async function geocode(q, box, done) {
 // the app needs a place before it can show anything local: alerts, requests and updates are all scoped to it
 let areaNext = null;
 function askArea(v) {
-  areaNext = v; $('areaTitle').textContent = 'Where are you?'; $('areaWhy').hidden = false; $('areaDemo').hidden = false; $('areaX').style.display = 'none';
+  areaNext = v; $('areaTitle').textContent = 'Where are you?'; $('areaWhy').hidden = false; $('areaX').style.display = 'none';
   $('areaResults').textContent = ''; $('areaQ').value = ''; $('areaQ').placeholder = 'Your town or city';
   if (!$('areaDlg').open) $('areaDlg').showModal(); setTimeout(() => $('areaQ').focus(), 30);
 }
 $('areaDlg').addEventListener('cancel', e => { if (areaNext) e.preventDefault(); });
-$('areaDemo').onclick = () => { $('areaDlg').close(); setArea(Object.assign({}, DEFAULT_AREA, { isDefault: false })); };
 function setArea(a) {
   D().area = a; Store.commit(); Store.sync.rescope();
-  if (areaNext) { const v = areaNext; areaNext = null; $('areaTitle').textContent = 'Choose your area'; $('areaWhy').hidden = true; $('areaDemo').hidden = true; $('areaX').style.display = ''; setTimeout(() => { if (location.hash.slice(1) === v) route(); else location.hash = v; }, 0); }
+  if (areaNext) { const v = areaNext; areaNext = null; $('areaTitle').textContent = 'Choose your area'; $('areaWhy').hidden = true; $('areaX').style.display = ''; setTimeout(() => { if (location.hash.slice(1) === v) route(); else location.hash = v; }, 0); }
   Object.values(maps).forEach(mp => { mp.fitted = false; mp.fly(a.lat, a.lon, 12.5); });
   WX.hospitals = []; WX.hospLoaded = false; previewData.cache = null;
   if (a.cc === 'IN' || ['DE', 'FR', 'IT', 'ES', 'NL', 'BE', 'AT', 'SE', 'FI', 'NO', 'DK', 'PL', 'CZ', 'IE'].includes(a.cc)) S.num = '112';
@@ -292,11 +291,12 @@ function lineChart(svg, series, o) {
 /* =========================================================
    INDIVIDUAL
    ========================================================= */
+function newsItem(n) { return `<div class="news ${esc(n.level)}"><i data-lucide="${n.from === 'rescue' ? 'siren' : 'megaphone'}"></i><div><b>${n.level === 'critical' ? 'Urgent: ' : ''}${n.title ? esc(n.title) : ''}</b>${n.title && n.text ? '<br>' : ''}${esc(n.text || '')}<div class="tiny mute">${n.from === 'rescue' ? 'Rescue team update' : 'Community announcement'}${n.zone ? ' · ' + esc(n.zone) : ''} · ${ago(n.createdAt)}</div></div></div>`; }
 function newsHtml() {
   return D().news.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 3).map(n => `<div class="news ${esc(n.level)}"><i data-lucide="${n.from === 'rescue' ? 'siren' : 'megaphone'}"></i><div><b>${n.level === 'critical' ? 'Urgent: ' : ''}${n.title ? esc(n.title) : ''}</b>${n.title && n.text ? '<br>' : ''}${esc(n.text || '')}<div class="tiny mute">${n.from === 'rescue' ? 'Rescue team update' : 'Community announcement'}${n.zone ? ' · ' + esc(n.zone) : ''} · ${ago(n.createdAt)}</div></div></div>`).join('');
 }
 function renderMe() {
-  $('meNews').innerHTML = newsHtml();
+  $('meNews').innerHTML = newsHtml() + (D().news.length > 3 ? `<a class="ci-l" href="#me-upd" style="display:inline-block;margin:-4px 0 12px">See all ${D().news.length} updates</a>` : '');
   const r = risk(), now = WX.hours[0], wc = HS.windChill(now.temp, now.wind), fb = HS.frostbiteMinutes(wc);
   const src = WX.live ? `Live forecast${WX.stale ? ' (saved, offline)' : ''} · updated ${ago(WX.fetchedAt)}` : 'Demo weather: set your area for the live forecast';
   const alerts = WX.alerts.length ? `<div style="margin-top:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px"><b>Official alerts (${esc(WX.alertsSource)})</b>${WX.alerts.slice(0, 3).map(a => `<div class="small">${esc(a.headline || a.event)}</div>`).join('')}</div>` : (WX.live && area().cc === 'US' && WX.alertsSource ? '<div class="small" style="margin-top:10px;opacity:.9">No active NWS alerts for this point.</div>' : (WX.live ? '<div class="small" style="margin-top:10px;opacity:.9">Always follow your national weather service\'s official warnings.</div>' : ''));
@@ -306,11 +306,7 @@ function renderMe() {
   ${fb ? `<div class="stat alert"><b style="color:var(--crit)">${fb} minutes</b><span>until frostbite on exposed skin right now. Cover every inch of skin.</span></div>` : `<div class="stat" style="grid-column:1/-1"><b>${T(r.wcMin)}</b><span>Coldest feels-like in the next 24 h${HS.frostbiteMinutes(r.wcMin) ? `: frostbite possible in ${HS.frostbiteMinutes(r.wcMin)} min` : ''}</span></div>`}</div>`;
   // my requests
   const mine = D().incidents.filter(i => S.mine.includes(i.id)).concat(Store.outbox().map(i => Object.assign({ queued: true }, i))).sort((a, b) => b.createdAt - a.createdAt);
-  $('myReqs').innerHTML = mine.length ? mine.slice(0, 5).map(i => {
-    const st = i.queued ? 0 : { new: 1, assigned: 2, enroute: 3, resolved: 4 }[i.status];
-    const txt = i.queued ? 'Saved offline. Sends automatically when you reconnect' : { 1: 'Received, waiting for a responder', 2: 'Assigned to ' + (i.assignee ? i.assignee.name : 'a responder'), 3: (i.assignee ? i.assignee.name : 'Responder') + ' is on the way', 4: 'Resolved' }[st];
-    return `<div class="req"><i data-lucide="${i.queued ? 'cloud-off' : st === 4 ? 'circle-check' : 'radio'}" style="color:${st === 4 ? 'var(--ok)' : 'var(--hot)'}"></i><div><b>${esc(HS.INCIDENT_TYPES[i.type].label)}</b><div class="small mute">${esc(txt)} · ${ago(i.createdAt)}</div><div class="steps3">${[1, 2, 3, 4].map(k => `<i class="${st >= k ? 'on' : ''}"></i>`).join('')}</div></div></div>`;
-  }).join('') : '<div class="empty small">No requests. If you need help, press SOS.</div>';
+  $('myReqs').innerHTML = reqListHtml(mine, 5);
   const H = WX.hours.slice(0, 72), days = [];
   H.forEach(x => { const d = new Date(x.t), k = d.toDateString(); let o = days.find(y => y.k === k); if (!o) days.push(o = { k, t: x.t, lo: 99, loT: x.t, hi: -99, snow: 0 }); const f = HS.windChill(x.temp, x.wind); if (f < o.lo) { o.lo = f; o.loT = x.t; } o.hi = Math.max(o.hi, x.temp); o.snow += x.snow || 0; });
   const lvl = f => f <= -18 ? ['Dangerous cold', 'var(--crit)', 'Frostbite in 30 min on bare skin'] : f <= 14 ? ['Very cold', 'var(--warn)', 'Cover up fully outside'] : f <= 32 ? ['Freezing', 'var(--watch)', 'Ice on roads and steps'] : f <= 50 ? ['Cold', 'var(--info)', 'Wear warm layers'] : ['Mild', 'var(--ok)', 'No cold danger'];
@@ -558,6 +554,54 @@ setInterval(tick, 1000);
 const CF = [['cName', 'Name'], ['cAddr', 'Address'], ['cBlood', 'Blood type'], ['cAll', 'Allergies'], ['cMed', 'Medical'], ['cCon', 'Contact'], ['cCon2', 'Second contact'], ['cHome', 'Household']];
 CF.forEach(([id]) => { $(id).value = S.card[id] || ''; $(id).addEventListener('input', () => { S.card[id] = $(id).value; Store.saveSettings(); renderCard(); }); });
 $('cardForm').addEventListener('submit', e => e.preventDefault());
+/* ---------- resident: updates and a direct line to the rescue team ---------- */
+function reqListHtml(mine, max) {
+  return mine.length ? mine.slice(0, max).map(i => {
+    const st = i.queued ? 0 : ({ new: 1, assigned: 2, enroute: 3, resolved: 4, cancelled: 5 }[i.status] || 1);
+    const txt = i.queued ? 'Saved offline. Sends automatically when you reconnect' : { 1: 'Received, waiting for the rescue team', 2: 'Assigned to ' + (i.assignee ? i.assignee.name : 'a responder'), 3: (i.assignee ? i.assignee.name : 'Responder') + ' is on the way', 4: 'Resolved', 5: 'Cancelled' }[st];
+    const t = HS.INCIDENT_TYPES[i.type] || HS.INCIDENT_TYPES.other;
+    return `<div class="req"><i data-lucide="${i.queued ? 'cloud-off' : st >= 4 ? 'circle-check' : i.type === 'message' ? 'message-square' : 'radio'}" style="color:${st >= 4 ? 'var(--ok)' : 'var(--hot)'}"></i><div><b>${esc(t.label)}</b>${i.type === 'message' && i.note ? `<div class="small" style="margin-top:2px">“${esc(i.note.length > 90 ? i.note.slice(0, 90) + '…' : i.note)}”</div>` : ''}<div class="small mute">${esc(txt)} · ${ago(i.createdAt)}</div><div class="steps3">${[1, 2, 3, 4].map(k => `<i class="${st >= k && st < 5 ? 'on' : ''}"></i>`).join('')}</div></div></div>`;
+  }).join('') : '<div class="empty small">Nothing sent yet. Your messages and SOS requests, and what the rescue team does with them, show here.</div>';
+}
+const QUICK = ['I need help, but nobody is in immediate danger', 'Our heating has stopped working', 'We are running low on food, water or medicine', 'Please check on a neighbour who lives alone', 'Our road is blocked and we cannot get out'];
+let updQuick = -1, updSeen = 0;
+function updUnseen() { try { updSeen = +localStorage.getItem('hearth.updSeen') || 0; } catch (e) {} return D().news.filter(n => n.createdAt > updSeen).length; }
+function renderUpdates() {
+  const all = D().news.slice().sort((a, b) => b.createdAt - a.createdAt);
+  $('updArea').textContent = area().name.split(',')[0];
+  $('updCount').textContent = all.length ? all.length + (all.length > 1 ? ' updates' : ' update') : '';
+  $('updList').innerHTML = all.length ? all.map(newsItem).join('') : `<div class="empty small">No updates near ${esc(area().name.split(',')[0])} right now. When a rescue team or coordinator posts one, it appears here at once.</div>`;
+  try { localStorage.setItem('hearth.updSeen', String(Date.now())); } catch (e) {}
+  const num = S.num || '911';
+  $('updCall').href = 'tel:' + num; $('updCall').querySelector('span').textContent = 'Call ' + num;
+  const body = (updQuick >= 0 ? QUICK[updQuick] + '. ' : '') + ($('updText').value.trim() ? $('updText').value.trim() + ' ' : '') + 'Location: ' + area().name + (D().area ? ` (${(+area().lat).toFixed(4)}, ${(+area().lon).toFixed(4)})` : '');
+  $('updSms').href = 'sms:' + num + '?body=' + encodeURIComponent(body); $('updSms').querySelector('span').textContent = 'Text ' + num;
+  $('updSmsNote').textContent = num === '911' ? 'Text-to-911 works in many US and Canadian areas. If it is not available, your phone will tell you: call instead.' : 'Not every emergency number accepts texts. If yours does not, call instead.';
+  if (!$('updQuick').dataset.b) { $('updQuick').dataset.b = 1; $('updText').addEventListener('input', () => { $('updErr').textContent = ''; renderUpdatesSms(); }); }
+  $('updQuick').innerHTML = QUICK.map((q, k) => `<button type="button" class="upd-q" data-q="${k}" aria-pressed="${k === updQuick}">${esc(q)}</button>`).join('');
+  $('updQuick').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { updQuick = updQuick === +b.dataset.q ? -1 : +b.dataset.q; $('updErr').textContent = ''; renderUpdates(); ic(); });
+  const mine = D().incidents.filter(i => S.mine.includes(i.id)).concat(Store.outbox().map(i => Object.assign({ queued: true }, i))).sort((a, b) => b.createdAt - a.createdAt);
+  $('updMine').innerHTML = reqListHtml(mine, 8);
+}
+function updBadgeNow() { const b = $('updBadge'); if (!b) return; const n = view === 'me-upd' ? 0 : updUnseen(); b.style.display = n ? '' : 'none'; b.textContent = n > 9 ? '9+' : n; }
+function renderUpdatesSms() { const num = S.num || '911', body = (updQuick >= 0 ? QUICK[updQuick] + '. ' : '') + ($('updText').value.trim() ? $('updText').value.trim() + ' ' : '') + 'Location: ' + area().name; $('updSms').href = 'sms:' + num + '?body=' + encodeURIComponent(body); }
+let updGps = null;
+$('updGps').addEventListener('change', e => {
+  if (!e.target.checked) { updGps = null; return; }
+  if (!navigator.geolocation) { e.target.checked = false; $('updErr').textContent = 'Location is not available on this device.'; return; }
+  navigator.geolocation.getCurrentPosition(p => { updGps = { lat: p.coords.latitude, lon: p.coords.longitude }; }, () => { e.target.checked = false; updGps = null; $('updErr').textContent = 'Location permission was refused. Your area is still sent.'; }, { timeout: 10000 });
+});
+$('updForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const text = $('updText').value.trim(), q = updQuick >= 0 ? QUICK[updQuick] : '';
+  if (!text && !q) { $('updErr').textContent = 'Pick a quick message or write your own.'; return; }
+  const a = area(), note = [q, text].filter(Boolean).join('. ');
+  const r = Store.submitIncident({ type: 'message', people: 1, note, locLabel: (updGps ? 'GPS location' : a.name.split(',')[0]) + ' (message)', source: 'message',
+    lat: updGps ? updGps.lat : a.lat + (Math.random() - .5) * 0.01, lon: updGps ? updGps.lon : a.lon + (Math.random() - .5) * 0.01 });
+  $('updText').value = ''; updQuick = -1; $('updGps').checked = false; updGps = null; $('updErr').textContent = '';
+  toast(r.queued ? 'No connection. Saved, and it sends by itself when you are back online.' : 'Sent to the rescue team. Their response shows below.');
+  render();
+});
 function renderCard() {
   renderFamily(); $('mePrev').innerHTML = S.card.photo ? `<img src="${S.card.photo}" alt="">` : '<i data-lucide="camera"></i>'; const famRow = (S.family || []).length ? `<dt>Family</dt><dd>${S.family.map(m => esc(m.name) + (m.age ? ' (' + esc(m.age) + ')' : '') + (m.cond && m.cond !== 'Normal' ? ' · <b style="color:#F2B36B">' + esc(m.cond) + '</b>' : '')).join('<br>')}</dd>` : '';
   $('idCard').innerHTML = `<div class="row between"><span style="display:flex;align-items:center;gap:12px">${S.card.photo ? `<img src="${S.card.photo}" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.3)">` : ''}<b style="font-family:var(--serif);font-size:22px;font-weight:500">Emergency information</b></span><span class="pill" style="background:var(--red);color:#fff;border:0">Call ${esc(S.num)}</span></div><dl>${CF.map(([id, l]) => `<dt>${l}</dt><dd>${esc(S.card[id]) || '<span style="opacity:.55">not filled in</span>'}</dd>`).join('')}${famRow}</dl><button type="button" class="ghost sm" id="cardCopy" style="justify-self:start"><i data-lucide="copy"></i>Copy card text</button>`;

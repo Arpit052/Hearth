@@ -100,6 +100,7 @@
     noheat:       { label: 'No heating at home', base: 35 },
     medpower:     { label: 'Medical equipment without power', base: 75 },
     supplies:     { label: 'Needs food, water, medicine or blankets', base: 20 },
+    message:      { label: 'Message to the rescue team', base: 30 },
     other:        { label: 'Other', base: 30 }
   };
 

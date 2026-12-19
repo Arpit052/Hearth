@@ -364,3 +364,22 @@ button:active:not(:disabled),a.ci-l:active,.ci-b:active{transform:scale(.97);tra
 .outlook .g4,.card .g4:has(>div>b+span){grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
 .rb-row{gap:12px}.rb-row .label{white-space:nowrap}
 @media(max-width:700px){#roadList .place{grid-template-columns:auto minmax(0,1fr)}#roadList .place>.row{grid-column:2;justify-content:flex-start}}
+/* resident updates + contact the rescue team */
+.upd .news{margin-bottom:10px}
+.upd-call{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.upd-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;font:700 15.5px/1 var(--sans);text-decoration:none;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink)}
+.upd-btn svg{width:19px;height:19px}
+.upd-btn.hot{background:var(--crit);border-color:var(--crit);color:#fff;box-shadow:0 8px 20px -10px var(--crit)}
+.upd-btn:active{transform:scale(.98)}
+.upd-form .on-k{display:block;margin-bottom:8px}
+.upd-quick{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+.upd-q{height:auto!important;min-height:0!important;padding:8px 12px!important;border-radius:999px!important;border:1px solid var(--line-2)!important;background:var(--card)!important;color:var(--ink)!important;font:600 13px/1.25 var(--sans)!important;text-align:left;white-space:normal}
+.upd-q[aria-pressed=true]{background:var(--ink)!important;color:var(--card)!important;border-color:var(--ink)!important}
+.upd-form textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:84px}
+.upd-foot{margin-top:10px;gap:10px;flex-wrap:wrap}
+.upd-gps{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);cursor:pointer}
+.upd-gps input{width:18px;height:18px;accent-color:var(--hot)}
+.sn-n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--crit);color:#fff;font:700 10.5px/1 var(--sans)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:560px){.upd-call{grid-template-columns:1fr}}
+.upd{align-items:start}
