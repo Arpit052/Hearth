@@ -16,7 +16,7 @@ A winter emergency platform that connects residents, community coordinators and 
 
 <p align="center">
   <img src="docs/screens/40-phone-home.jpg" width="23%" alt="Resident home on a phone">
-  <img src="docs/screens/30-rescue-command.jpg" width="47%" alt="Rescue team command view">
+  <img src="docs/screens/34-rescue-map.jpg" width="47%" alt="Rescue team command view on the map">
   <img src="docs/screens/42-phone-sos.jpg" width="23%" alt="SOS on a phone">
 </p>
 
@@ -214,7 +214,7 @@ The Rescue team side is the control room. It has its own code, separate from the
 
 ### Command: every emergency, ranked
 
-<img src="docs/screens/30-rescue-command.jpg" alt="Rescue team command view with queue and incident panel" width="100%">
+<img src="docs/screens/34-rescue-map.jpg" alt="Rescue team command view: ranked queue, map with incidents, shelters, hospitals and teams, and the selected incident with the route of the nearest team" width="100%">
 
 A full-screen map with a floating **incident queue** on the left and the selected incident on the right.
 
@@ -224,6 +224,10 @@ A full-screen map with a floating **incident queue** on the left and the selecte
 - **Nearest available team** with the road route and travel time (OSRM routing over OpenStreetMap). If the route passes a reported blockage, Hearth warns you; if routing is down, it says so and shows the straight-line distance instead of drawing a made-up route.
 - **Show on map**, **Directions** and **Copy location** for every incident; search, filters (open, unassigned, critical, resolved) and a map key.
 - Counters along the top: open, critical, unassigned, escalated, teams free, longest wait.
+
+On the map, every request is a pin with its priority score, households are coloured by their last welfare check, and shelters, hospitals, rescue teams and road reports each have their own marker. The dotted line is the road route from the nearest free team. When nothing is open, the panel explains how the screen fills itself and how to read the map:
+
+<img src="docs/screens/35-rescue-map-key.jpg" alt="Rescue team view with no open incidents, showing the map key" width="100%">
 
 ### Updates to residents
 
