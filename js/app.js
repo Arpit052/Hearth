@@ -174,7 +174,11 @@ Store.onChange(src => { render(); if (src === 'remote' && view.startsWith('ops')
 $('unit').value = S.unit; $('num').value = S.num;
 $('unit').onchange = () => { S.unit = $('unit').value; Store.saveSettings(); render(); };
 $('num').onchange = () => { S.num = $('num').value; Store.saveSettings(); render(); };
-function netState() { const on = navigator.onLine; $('net').classList.toggle('off', !on); $('net').querySelector('span').textContent = on ? 'Online' : 'Offline'; }
+function netState() { const on = navigator.onLine, m = Store.sync ? Store.sync.mode : 'local';
+  $('net').classList.toggle('off', !on || m === 'offline');
+  $('net').querySelector('span').textContent = !on ? 'Offline' : m === 'live' ? 'Live sync' : m === 'offline' ? 'Reconnecting' : 'Online';
+  $('net').title = m === 'live' ? 'Changes sync to every device in real time' : m === 'local' ? 'This copy runs in your browser only' : 'Changes are saved and will sync when the server is back'; }
+Store.onChange(src => { if (src === 'sync') netState(); });
 addEventListener('online', () => { netState(); const n = Store.outbox().length; if (n) toast('Back online. Sending saved requests.'); }); addEventListener('offline', netState); netState();
 
 /* ---------- area selection ---------- */

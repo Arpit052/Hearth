@@ -84,3 +84,17 @@ Serve the folder with any static host (GitHub Pages, Netlify), or run `python3 -
 ## License
 
 MIT. MapLibre (BSD-3) and Lucide (ISC) licences are in `vendor/`; GSAP is under its standard no-charge licence. Fraunces and Manrope are under the SIL Open Font License (see `fonts/`).
+
+## Running it
+
+**Live, multi-device (Render):** `server.js` serves the app and keeps every device in sync. An SOS sent from one phone appears on the rescue team's screen instantly, through Server-Sent Events.
+
+1. New → **Web Service** → connect this repo, branch `main`.
+2. Build command `npm install`, start command `node server.js`, Free plan. (Or use the included `render.yaml` blueprint.)
+3. Optional: add a Render Postgres database and set `DATABASE_URL`, so data survives restarts. Without it, data is kept in a file that resets on each deploy.
+
+The free plan sleeps after 15 minutes without traffic. The server pings its own address every 10 minutes to stay awake. As a backup, point a free monitor such as UptimeRobot or cron-job.org at `/api/health` every 5 minutes.
+
+**Local:** `npm install && npm start`, then open http://localhost:8080.
+
+**Static (no server):** any static host also works. Data then lives in the browser and syncs between tabs on the same device.

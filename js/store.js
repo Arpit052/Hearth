@@ -1,7 +1,7 @@
 /* Hearth shared data layer.
-   In this demo the browser is the "server": every role reads and writes the same store,
-   and open tabs stay in sync live through BroadcastChannel. To go multi-device, swap
-   load()/commit() for a real backend (e.g. Supabase or Firebase); nothing else changes. */
+   Served by server.js, every device shares one live store: changes go to the server and stream
+   to all open screens. Opened without the server (file://, a static host), the browser itself is
+   the store and open tabs still sync through BroadcastChannel. */
 (function () {
   'use strict';
   const KEY = 'hearth.db.v2', SET = 'hearth.settings.v2', OUT = 'hearth.outbox.v2';
@@ -17,13 +17,70 @@
   const settings = Object.assign({ unit: 'F', num: '911', role: 'me', mine: [], card: {}, seenWelcome: false, check: {} }, read(SET, {}));
 
   function emit(src) { listeners.forEach(f => { try { f(src); } catch (e) { console.error(e); } }); }
-  function commit() { write(KEY, db); if (chan) chan.postMessage({ t: 'db' }); emit('local'); }
+  function commit() { write(KEY, db); if (chan) chan.postMessage({ t: 'db' }); emit('local'); if (sync.mode === 'live' || sync.mode === 'offline') sync.push(); }
   function saveSettings() { write(SET, settings); }
 
-  if (chan) chan.onmessage = () => { db = read(KEY, db); emit('remote'); };
+  if (chan) chan.onmessage = () => { db = read(KEY, db); sync.snapshot(); emit('remote'); };
   window.addEventListener('storage', e => { if (e.key === KEY) { db = read(KEY, db); emit('remote'); } });
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  /* ---------- multi-device sync (when served by server.js) ----------
+     Only what changed is sent; the server merges by item id and newest edit,
+     then streams the change to every other open screen. Without a server
+     (GitHub Pages, file://) this stays off and the app works locally as before. */
+  const COLLS = ['incidents', 'households', 'shelters', 'volunteers', 'teams', 'roads', 'news'], FIELDS = ['stock', 'demo'];
+  const PEND = 'hearth.pending.v1', CID = uid0();
+  function uid0() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  const sync = { mode: 'local', rev: 0, snap: null,
+    snapshot() { const s = { c: {}, f: {} }; COLLS.forEach(c => { s.c[c] = new Map((db[c] || []).map(it => [it.id, JSON.stringify(it)])); }); FIELDS.forEach(f => s.f[f] = JSON.stringify(db[f])); this.snap = s; },
+    diff() {
+      if (!this.snap) this.snapshot();
+      const now = Date.now(), p = { upserts: {}, deletes: {}, fields: {}, fieldTimes: {} }; let any = false;
+      COLLS.forEach(c => { const old = this.snap.c[c], seen = new Set();
+        (db[c] || []).forEach(it => { if (!it.id) it.id = uid0(); seen.add(it.id); const prev = old.get(it.id), cur = JSON.stringify(it);
+          if (prev !== cur) { it._u = now; old.set(it.id, JSON.stringify(it)); (p.upserts[c] = p.upserts[c] || []).push(it); any = true; } });
+        [...old.keys()].forEach(id => { if (!seen.has(id)) { old.delete(id); (p.deletes[c] = p.deletes[c] || []).push(id); any = true; } }); });
+      FIELDS.forEach(f => { const cur = JSON.stringify(db[f]); if (cur !== this.snap.f[f]) { this.snap.f[f] = cur; p.fields[f] = db[f]; p.fieldTimes[f] = now; any = true; } });
+      return any ? p : null;
+    },
+    push() { const p = this.diff(); if (p) { const q = read(PEND, []); q.push(p); write(PEND, q); } this.drain(); },
+    async drain() {
+      if (this.draining) return; this.draining = true;
+      try { let q = read(PEND, []);
+        while (q.length) { const p = Object.assign({ client: CID }, q[0]);
+          const r = await fetch('api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+          if (!r.ok) throw new Error(r.status); this.rev = (await r.json()).rev; q = read(PEND, []); q.shift(); write(PEND, q); }
+        this.setMode('live');
+      } catch (e) { this.setMode('offline'); setTimeout(() => this.drain(), 8000); }
+      finally { this.draining = false; }
+    },
+    applyRemote(p) {
+      if (p.reset) COLLS.forEach(c => db[c] = []);
+      COLLS.forEach(c => { (p.upserts && p.upserts[c] || []).forEach(it => { const i = db[c].findIndex(x => x.id === it.id); if (i < 0) db[c].push(it); else if ((it._u || 0) >= (db[c][i]._u || 0)) db[c][i] = it; });
+        (p.deletes && p.deletes[c] || []).forEach(id => { db[c] = db[c].filter(x => x.id !== id); }); });
+      FIELDS.forEach(f => { if (p.fields && f in p.fields) db[f] = p.fields[f]; });
+      this.snapshot(); write(KEY, db); if (chan) chan.postMessage({ t: 'db' }); emit('remote');
+    },
+    async pull() { const r = await fetch('api/db', { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); const s = await r.json();
+      COLLS.forEach(c => db[c] = s.db[c] || []); FIELDS.forEach(f => { if (f in s.db) db[f] = s.db[f]; }); this.rev = s.rev; this.snapshot(); write(KEY, db); emit('remote'); },
+    listen() { if (!('EventSource' in window)) return; const es = new EventSource('api/events?id=' + CID);
+      es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (m.hello) { if (m.rev !== this.rev && !read(PEND, []).length) this.pull().catch(() => {}); this.setMode('live'); this.drain(); return; }
+        if (m.patch) { this.rev = m.rev; this.applyRemote(m.patch); } };
+      es.onerror = () => this.setMode('offline'); },
+    setMode(m) { if (this.mode === m) return; this.mode = m; emit('sync'); },
+    async start() {
+      if (location.protocol === 'file:') return;
+      try { const c = new AbortController(), t = setTimeout(() => c.abort(), 6000); const r = await fetch('api/health', { cache: 'no-store', signal: c.signal }); clearTimeout(t);
+        if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return; } catch (e) { return; }
+      this.mode = 'live';
+      if (read(PEND, []).length) await this.drain();
+      try { await this.pull(); } catch (e) { this.setMode('offline'); }
+      this.listen(); emit('sync');
+    }
+  };
+  window.addEventListener('online', () => sync.mode !== 'local' && sync.drain());
 
   /* ---------- outbox: store-and-forward when offline ---------- */
   function submitIncident(inc, opts) {
@@ -119,7 +176,9 @@
   }
   function clearAll() { const a = db.area; db = empty(); db.area = a; commit(); }
 
+  setTimeout(() => sync.start(), 0);
   window.Store = {
+    sync,
     get db() { return db; }, settings, commit, saveSettings, uid,
     onChange(f) { listeners.push(f); },
     submitIncident, outbox, flush, loadDemo, clearAll, demoData: demoScenario
