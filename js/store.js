@@ -143,7 +143,7 @@
     ];
     const teams = [
       Object.assign({ id: uid(), name: 'Rescue 1 (fire & rescue)', kind: 'rescue', available: true }, at(0, 0)),
-      Object.assign({ id: uid(), name: 'Medic 2 (ambulance)', kind: 'medical', available: true }, at(-0.8, 0.2)),
+      Object.assign({ id: uid(), name: 'Medic 2 (ambulance)', kind: 'medical', available: false }, at(-0.8, 0.2)),
       Object.assign({ id: uid(), name: 'Plow crew A', kind: 'plow', available: false }, at(1.2, -0.3))
     ];
     const roads = [

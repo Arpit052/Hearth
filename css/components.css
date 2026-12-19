@@ -355,3 +355,12 @@ button:active:not(:disabled),a.ci-l:active,.ci-b:active{transform:scale(.97);tra
 #hhFilters button[aria-pressed=true] .hf-n{background:rgba(255,255,255,.2)}
 .hf-n.hot{background:#C8463D;color:#fff}
 #hhFilters button.hf-0{opacity:.55}
+/* QA polish */
+.stepper:not(ol){display:inline-flex!important;flex-wrap:nowrap;margin:0}
+.stockrow .stepper button{white-space:nowrap}
+.sugg{flex-wrap:nowrap}.sugg>.small{flex:1;min-width:0}.sugg>button{margin-left:auto;flex:none}
+@media(max-width:560px){.sugg{flex-wrap:wrap}.sugg>button{margin-left:0}}
+#v-me .grid.g2{align-items:start}
+.outlook .g4,.card .g4:has(>div>b+span){grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.rb-row{gap:12px}.rb-row .label{white-space:nowrap}
+@media(max-width:700px){#roadList .place{grid-template-columns:auto minmax(0,1fr)}#roadList .place>.row{grid-column:2;justify-content:flex-start}}
