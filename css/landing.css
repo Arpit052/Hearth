@@ -426,3 +426,25 @@ body.hx-dark .landing{--surface:rgba(12,18,30,.55);--surface-2:rgba(12,18,30,.45
 .sys .node text{fill:var(--ink)!important}.sys .node text.sub{fill:var(--ink-3)!important}
 .hx-temp b,.hx-temp span,.hx-temp small{color:#F3F6F8!important}
 .hx-btn.hx-p b,.hx-sos{color:#fff}
+
+/* ================= per-element adaptive colour ================= */
+.landing::before{display:none!important}
+.ln-bg{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+.ln-bg i{position:absolute;inset:-6%;background:#c9d3dc center/cover no-repeat;opacity:0;transition:opacity 1.8s ease;will-change:opacity}
+.ln-bg i.on{opacity:1}
+body.hx-dark .ln-bg i{filter:brightness(.8)}
+[data-tone=light]{--ink:#0E1C2A;--ink-2:rgba(14,28,42,.82);--ink-3:rgba(14,28,42,.62);--rule:rgba(14,28,42,.2);--hxa:var(--hx-acc-deep,#8A4A16);color:var(--ink);text-shadow:0 1px 12px rgba(255,255,255,.6)}
+[data-tone=dark]{--ink:#F7F9FC;--ink-2:rgba(247,249,252,.86);--ink-3:rgba(247,249,252,.68);--rule:rgba(247,249,252,.24);--hxa:var(--hx-acc-glow,#FFC98A);color:var(--ink);text-shadow:0 1px 14px rgba(6,10,20,.55)}
+[data-tone]{transition:color .9s ease,text-shadow .9s ease,background .9s ease,box-shadow .9s ease}
+[data-tone] *{transition:color .9s ease}
+.hx-word[data-tone] .hx-word-mark{color:var(--ink)!important}
+[data-tone=light] .hx-word-t{background-image:linear-gradient(100deg,var(--ink) 0%,var(--ink) 32%,var(--hxa) 44%,#E8913F 50%,var(--hxa) 56%,var(--ink) 68%,var(--ink) 100%)!important;filter:drop-shadow(0 1px 10px rgba(255,255,255,.55))!important}
+[data-tone=dark] .hx-word-t{background-image:linear-gradient(100deg,var(--ink) 0%,var(--ink) 32%,var(--hxa) 44%,#FFE0AE 50%,var(--hxa) 56%,var(--ink) 68%,var(--ink) 100%)!important;filter:drop-shadow(0 2px 14px rgba(6,10,20,.6))!important}
+/* busy or mid-grey backgrounds get a soft frosted patch behind the text */
+.plate{border-radius:14px;box-shadow:0 0 0 8px var(--plate-c);background:var(--plate-c);backdrop-filter:blur(10px) saturate(140%);-webkit-backdrop-filter:blur(10px) saturate(140%)}
+.plate[data-tone=light]{--plate-c:rgba(246,248,251,.74)}
+.plate[data-tone=dark]{--plate-c:rgba(12,18,30,.62)}
+.hx-links.plate{box-shadow:0 0 0 4px var(--plate-c)}
+.hx-word.plate{box-shadow:0 0 0 10px var(--plate-c)}
+.hx-when .dot{background:var(--hxa)}
+.plate[data-tone]{text-shadow:none}
