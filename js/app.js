@@ -756,7 +756,7 @@ function renderOps() {
   $('opsKpis').innerHTML = K.map(([b, l, c]) => `<span class="kp ${c}"><b class="num">${b}</b>${l}</span>`).join('');
   $('queueCount').textContent = list.length + ' shown';
   const seen = renderOps.seen || (renderOps.seen = new Set(D().incidents.map(x => x.id)));
-  $('queue').innerHTML = list.length ? list.map(({ i, t, e }) => `<button type="button" class="inc${seen.has(i.id) ? '' : ' fresh'}" style="--c:${BANDC[t.band]}" data-inc="${i.id}" aria-pressed="${selInc === i.id}"><span class="inc-s num">${t.score}</span><span class="inc-b"><span class="t">${esc(HS.INCIDENT_TYPES[i.type].label)}</span><span class="m">${esc((i.locLabel || '').replace('Sample: ', ''))} · ${ago(i.createdAt)}</span><span class="m">${i.status === 'new' ? (e.escalated ? `<span class="esc">↑ ${esc(e.to)}</span>` : `<span>Escalates in ${Math.ceil(e.dueInMs / 60000)} min</span>`) : `<span class="st-${i.status}">${{ assigned: 'Assigned', enroute: 'En route', resolved: 'Resolved' }[i.status]}${i.assignee ? ' · ' + esc(i.assignee.name.split(' (')[0]) : ''}</span>`}</span></span></button>`).join('') : '<div class="empty small">No incidents match.</div>';
+  $('queue').innerHTML = list.length ? list.map(({ i, t, e }) => `<button type="button" class="inc${seen.has(i.id) ? '' : ' fresh'}" style="--c:${BANDC[t.band]}" data-inc="${i.id}" aria-pressed="${selInc === i.id}"><span class="inc-s num">${t.score}</span><span class="inc-b"><span class="t">${esc(HS.INCIDENT_TYPES[i.type].label)}</span><span class="m"><i class="inc-loc">⌖</i>${esc((i.locLabel || 'Location on map').replace('Sample: ', ''))} · ${ago(i.createdAt)}</span><span class="m inc-st">${i.status === 'new' ? (e.escalated ? `<span class="esc">↑ ${esc(e.to)}</span>` : `<span>Escalates in ${Math.ceil(e.dueInMs / 60000)} min</span>`) : `<span class="st-${i.status}">${{ assigned: 'Assigned', enroute: 'En route', resolved: 'Resolved' }[i.status]}${i.assignee ? ' · ' + esc(i.assignee.name.split(' (')[0]) : ''}</span>`}</span></span></button>`).join('') : '<div class="empty small">No incidents match.</div>';
   list.forEach(x => seen.add(x.i.id));
   $('queue').querySelectorAll('[data-inc]').forEach(b => b.onclick = () => selectInc(b.dataset.inc, true));
   if (!selInc && list.length) selInc = list[0].i.id;
@@ -775,7 +775,7 @@ function renderOps() {
   }
   const sel = id => () => selectInc(id, false);
   mp.setMarkers('inc', open.map(({ i, t }) => MK.incident(i, t, i.id === selInc, sel(i.id))).sort((a, b) => a.lat < b.lat ? 1 : -1));
-  mp.setMarkers('homes', D().households.map(h => MK.home(h))); mp.showGroup && mp.showGroup('homes', opsLayers.homes);
+  const incAt = new Set(open.map(({ i }) => i.locLabel)); mp.setMarkers('homes', D().households.filter(h => !incAt.has(h.label)).map(h => MK.home(h))); mp.showGroup && mp.showGroup('homes', opsLayers.homes);
   mp.setMarkers('teams', D().teams.map(t => Object.assign(MK.team(t), { popup: `<b>${esc(t.name)}</b><br>${t.available ? 'Available' : 'Busy'}` })));
   mp.setMarkers('shelters', D().shelters.map(s => Object.assign(MK.shelter(s), { popup: `<b>${esc(s.name)}</b><br>${s.open ? Math.max(0, s.capacity - s.occupancy) + ' of ' + s.capacity + ' spaces free' : 'Closed'}<br><span class="mute">Verified ${ago(s.verifiedAt)}</span>` })));
   mp.setMarkers('hosp', WX.hospitals.slice(0, 15).map(h => Object.assign(MK.hospital(h), { popup: `<b>${esc(h.name)}</b><br>Hospital (OpenStreetMap)` })));
@@ -785,6 +785,13 @@ function renderOps() {
   const padL = innerWidth > 900 ? 380 : 40, padR = innerWidth > 1200 ? 420 : 40;
   fit(mp, open.map(x => x.i).concat(D().teams).concat(open.length ? [] : [area()]), { padding: { top: 110, bottom: 60, left: padL, right: padR } });
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest('#dLocate, #dCopy'); if (!b) return; const x = D().incidents.find(i => i.id === selInc); if (!x) return;
+  if (b.id === 'dCopy') { copyText(`${(x.locLabel || '').replace('Sample: ', '')} ${x.lat.toFixed(5)}, ${x.lon.toFixed(5)} https://maps.google.com/?q=${x.lat},${x.lon}`); return; }
+  const mp = maps.opsMap; if (!mp) return; mp.fly(x.lat, x.lon, 17.2, { padding: { left: innerWidth > 900 ? 380 : 0, right: innerWidth > 1200 ? 420 : 0, top: 100, bottom: 40 } });
+  mp.setGeo('ping', HMap.fc([HMap.pt(x.lon, x.lat)]), [{ id: 'ping-a', type: 'circle', paint: { 'circle-radius': 28, 'circle-color': 'rgba(255,90,80,.18)', 'circle-stroke-color': '#FF6B5E', 'circle-stroke-width': 2.5 } }]);
+  clearTimeout(window._pingT); window._pingT = setTimeout(() => mp.clearGeo('ping'), 6000);
+});
 function selectInc(id, fly) {
   selInc = id; renderOps(); ic();
   const x = D().incidents.find(i => i.id === id);
@@ -805,6 +812,7 @@ function renderDetail(x, mp) {
   const routeTeam = i.status === 'resolved' ? null : (assignedTeam || (teams.find(z => z.tm.available) || {}).tm);
   const tags = [v.elderly && 'Elderly', v.infant && 'Infant', v.disability && 'Disability', i.noMeds && 'No medicine', i.outdoors && 'Outdoors', i.approx && 'Approximate location'].filter(Boolean);
   $('incDetail').innerHTML = `<div class="dh" style="--c:${BANDC[t.band]}"><div><span class="pill chip-c band-${t.band}">${t.band}</span>${i.demo ? ' <span class="sample-tag tiny">Sample</span>' : ''}<h3>${esc(HS.INCIDENT_TYPES[i.type].label)}</h3><div class="small mute">${esc(i.locLabel || '')} · ${i.people} ${i.people > 1 ? 'people' : 'person'} · ${ago(i.createdAt)}</div></div><div class="dscore"><b class="num">${t.score}</b><span>priority</span></div></div>
+    <div class="d-acts"><button type="button" class="d-act pri" id="dLocate"><i data-lucide="locate-fixed"></i>Show on map</button><a class="d-act" href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lon}" target="_blank" rel="noopener"><i data-lucide="navigation"></i>Directions</a><button type="button" class="d-act" id="dCopy"><i data-lucide="copy"></i>Copy location</button></div>
     ${tags.length ? `<div class="tags">${tags.map(x => `<span class="pill">${x}</span>`).join('')}</div>` : ''}
     ${i.note ? `<blockquote class="quote">${esc(i.note)}</blockquote>` : ''}
     ${i.status === 'new' && e.escalated ? `<div class="callbar" style="font-size:13.5px"><span>${t.band === 'Critical' ? 'Critical: notify emergency medical services now. Don\'t wait for a volunteer.' : 'Unacknowledged too long: escalated to the community coordinator.'}</span></div>` : ''}

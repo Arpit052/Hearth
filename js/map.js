@@ -12,8 +12,8 @@
   const F = { r: ['Noto Sans Regular'], b: ['Noto Sans Bold'], i: ['Noto Sans Italic'] };
 
   const PAL = {
-    terrain: { bg: '#F4F2EE', land: '#F1EFEA', wood: '#CFE5C3', grass: '#DDEBD2', park: '#C9E3BE', resid: '#EEEBE6', water: '#A6D3F2', waterLine: '#8CC3EA', bld: '#E5E2DC', bld3: '#DEDAD3', road: '#FFFFFF', roadMaj: '#FFFFFF', roadCase: '#DAD6CF', motor: '#FBD872', motorCase: '#E2B54C', rail: '#C9C4BB', bnd: '#B5ABC2', label: '#2F3337', labelSub: '#6E747A', halo: '#FFFFFF', water_l: '#3F7FB0', shadow: '#9A9488', hilite: '#FFFFFF', shade: .06 },
-    night: { bg: '#1B1E23', land: '#1F2329', wood: '#1E2B24', grass: '#202A23', park: '#1F2E25', resid: '#22262D', water: '#16324A', waterLine: '#1E4463', bld: '#2A2F37', bld3: '#30363F', road: '#3A404A', roadMaj: '#4A515C', roadCase: '#15181C', motor: '#9C7B3C', motorCase: '#2A2217', rail: '#3A404A', bnd: '#5A5E78', label: '#ECEEF1', labelSub: '#9AA2AB', halo: '#121418', water_l: '#7FB4DA', shadow: '#000000', hilite: '#7E8C99', shade: .3 },
+    terrain: { bg: '#F6F4F0', land: '#F6F4F0', wood: '#D6EBCB', grass: '#E2EFD9', park: '#CBE7BC', resid: '#F1EFEA', water: '#9CD0F5', waterLine: '#86C2EE', bld: '#E8E5E0', bld3: '#E1DDD6', road: '#FFFFFF', roadMaj: '#FFFFFF', roadCase: '#E0DCD5', motor: '#FCD46A', motorCase: '#EBB94C', rail: '#CFCAC2', bnd: '#B9AFC6', label: '#2D3135', labelSub: '#70767C', halo: '#FFFFFF', water_l: '#2F78B5', shadow: '#9A9488', hilite: '#FFFFFF', shade: 0 },
+    night: { bg: '#26282D', land: '#26282D', wood: '#283329', grass: '#2A322B', park: '#2B3A2E', resid: '#2A2C31', water: '#1D3E5C', waterLine: '#2A5478', bld: '#33363C', bld3: '#3A3E45', road: '#4A4E56', roadMaj: '#5A5F68', roadCase: '#1E2024', motor: '#A9823F', motorCase: '#3A2E1A', rail: '#3E424A', bnd: '#6A6E86', label: '#F2F2F3', labelSub: '#A8ADB4', halo: '#1E2024', water_l: '#8EC2EA', shadow: '#000000', hilite: '#7E8C99', shade: 0 },
     satellite: { label: '#FFFFFF', labelSub: '#E5ECEF', halo: '#111820', water_l: '#D8E7EE', road: 'rgba(255,255,255,.55)', roadMaj: 'rgba(255,255,255,.75)', motor: 'rgba(242,221,184,.9)', shade: .18, shadow: '#000', hilite: '#fff' }
   };
 
@@ -31,12 +31,12 @@
     if (sat) L.push({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-saturation': 0.05, 'raster-contrast': 0.08, 'raster-brightness-max': 1, 'raster-fade-duration': 150 } },
       { id: 'sat-bld', type: 'line', source: 'ofm', 'source-layer': 'building', minzoom: 16, paint: { 'line-color': 'rgba(255,255,255,.55)', 'line-width': 0.8 } });
     else L.push(
-      { id: 'landcover-wood', type: 'fill', source: 'ofm', 'source-layer': 'landcover', filter: cls('wood', 'forest'), paint: { 'fill-color': p.wood, 'fill-opacity': .8 } },
+      { id: 'landcover-wood', type: 'fill', source: 'ofm', 'source-layer': 'landcover', filter: cls('wood', 'forest'), paint: { 'fill-color': p.wood, 'fill-opacity': .55 } },
       { id: 'landcover-grass', type: 'fill', source: 'ofm', 'source-layer': 'landcover', filter: cls('grass', 'farmland', 'wetland'), paint: { 'fill-color': p.grass, 'fill-opacity': .6 } },
       { id: 'landcover-ice', type: 'fill', source: 'ofm', 'source-layer': 'landcover', filter: cls('ice', 'glacier'), paint: { 'fill-color': '#F7F8F6', 'fill-opacity': .8 } },
       { id: 'landuse-res', type: 'fill', source: 'ofm', 'source-layer': 'landuse', filter: cls('residential', 'suburb', 'neighbourhood'), paint: { 'fill-color': p.resid, 'fill-opacity': .7 } },
       { id: 'park', type: 'fill', source: 'ofm', 'source-layer': 'park', paint: { 'fill-color': p.park, 'fill-opacity': .7 } });
-    L.push({ id: 'hillshade', type: 'hillshade', source: 'hs', paint: { 'hillshade-exaggeration': p.shade, 'hillshade-shadow-color': p.shadow, 'hillshade-highlight-color': p.hilite, 'hillshade-accent-color': p.shadow, 'hillshade-illumination-direction': 315 } });
+    if (sat) L.push({ id: 'hillshade', type: 'hillshade', source: 'hs', paint: { 'hillshade-exaggeration': p.shade, 'hillshade-shadow-color': p.shadow, 'hillshade-highlight-color': p.hilite, 'hillshade-accent-color': p.shadow, 'hillshade-illumination-direction': 315 } });
     if (!sat) L.push(
       { id: 'water', type: 'fill', source: 'ofm', 'source-layer': 'water', paint: { 'fill-color': p.water } },
       { id: 'waterway', type: 'line', source: 'ofm', 'source-layer': 'waterway', paint: { 'line-color': p.waterLine, 'line-width': w(0.6, 4) } },
@@ -83,7 +83,7 @@
     map.on('error', e => { if (e && e.sourceId) { inst.failed++; if (inst.failed > 3) { status.hidden = false; status.textContent = navigator.onLine ? 'Basemap unavailable right now. Hearth data is still shown.' : 'Offline: basemap unavailable. Hearth data is still shown.'; } } });
     map.on('data', e => { if (e.sourceId === 'ofm' && e.isSourceLoaded && inst.failed < 4) status.hidden = true; });
     function decorate() {
-      try { if (inst.three) map.setTerrain({ source: 'dem', exaggeration: 1.1 }); else map.setTerrain(null); } catch (e) {}
+      try { if (inst.three && inst.theme === 'satellite') map.setTerrain({ source: 'dem', exaggeration: 1.1 }); else map.setTerrain(null); } catch (e) {}
       try { map.setSky({ 'sky-color': inst.theme === 'night' ? '#0B1117' : '#DCE6EA', 'horizon-color': inst.theme === 'night' ? '#1A2530' : '#F3F0E9', 'fog-color': inst.theme === 'night' ? '#111820' : '#EDE9E0', 'sky-horizon-blend': .6, 'horizon-fog-blend': .7, 'fog-ground-blend': .25 }); } catch (e) {}
       Object.values(inst.geo).forEach(g => addGeo(g));
     }
