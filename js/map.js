@@ -40,8 +40,8 @@
     if (!sat) L.push(
       { id: 'water', type: 'fill', source: 'ofm', 'source-layer': 'water', paint: { 'fill-color': p.water } },
       { id: 'waterway', type: 'line', source: 'ofm', 'source-layer': 'waterway', paint: { 'line-color': p.waterLine, 'line-width': w(0.6, 4) } },
-      { id: 'building', type: 'fill', source: 'ofm', 'source-layer': 'building', minzoom: 13, maxzoom: 15, paint: { 'fill-color': p.bld, 'fill-opacity': .9 } },
-      { id: 'building-3d', type: 'fill-extrusion', source: 'ofm', 'source-layer': 'building', minzoom: 15, paint: { 'fill-extrusion-color': p.bld3, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .85 } },
+      { id: 'building', type: 'fill', source: 'ofm', 'source-layer': 'building', minzoom: 13, maxzoom: 16, paint: { 'fill-color': p.bld, 'fill-opacity': .9 } },
+      { id: 'building-3d', type: 'fill-extrusion', source: 'ofm', 'source-layer': 'building', minzoom: 16, paint: { 'fill-extrusion-color': p.bld3, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .85 } },
       { id: 'boundary', type: 'line', source: 'ofm', 'source-layer': 'boundary', filter: ['<=', ['get', 'admin_level'], 4], paint: { 'line-color': p.bnd, 'line-width': 1, 'line-dasharray': [3, 2] } });
     const roadsOf = (id, f, color, wa, wb, extra = {}) => ({ id, type: 'line', source: 'ofm', 'source-layer': 'transportation', filter: f, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: Object.assign({ 'line-color': color, 'line-width': w(wa, wb) }, extra) });
     const minor = cls('minor', 'service', 'track'), major = cls('primary', 'secondary', 'tertiary', 'trunk'), motor = cls('motorway');
@@ -83,7 +83,7 @@
     map.on('error', e => { if (e && e.sourceId) { inst.failed++; if (inst.failed > 3) { status.hidden = false; status.textContent = navigator.onLine ? 'Basemap unavailable right now. Hearth data is still shown.' : 'Offline: basemap unavailable. Hearth data is still shown.'; } } });
     map.on('data', e => { if (e.sourceId === 'ofm' && e.isSourceLoaded && inst.failed < 4) status.hidden = true; });
     function decorate() {
-      try { if (inst.three && inst.theme === 'satellite') map.setTerrain({ source: 'dem', exaggeration: 1.1 }); else map.setTerrain(null); } catch (e) {}
+      try { map.setTerrain(null); } catch (e) {}
       try { map.setSky({ 'sky-color': inst.theme === 'night' ? '#0B1117' : '#DCE6EA', 'horizon-color': inst.theme === 'night' ? '#1A2530' : '#F3F0E9', 'fog-color': inst.theme === 'night' ? '#111820' : '#EDE9E0', 'sky-horizon-blend': .6, 'horizon-fog-blend': .7, 'fog-ground-blend': .25 }); } catch (e) {}
       Object.values(inst.geo).forEach(g => addGeo(g));
     }
@@ -122,7 +122,7 @@
     };
     inst.showGroup = (group, on) => { (inst.hidden || (inst.hidden = {}))[group] = !on; (inst.groups[group] || []).forEach(m => m.getElement().style.display = on ? '' : 'none'); };
     inst.fit = (pts, o) => { if (!pts.length) return; const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.lon, p.lat])); map.fitBounds(b, Object.assign({ padding: 80, maxZoom: 14.5, duration: 0, pitch: inst.three ? 40 : 0, bearing: 0 }, o)); };
-    inst.fly = (lat, lon, z, o) => map.flyTo(Object.assign({ center: [lon, lat], zoom: z || Math.max(map.getZoom(), 14), speed: 1.2, curve: 1.4, essential: true }, o));
+    inst.fly = (lat, lon, z, o) => map.easeTo(Object.assign({ center: [lon, lat], zoom: z || Math.max(map.getZoom(), 14), duration: 650, easing: t => 1 - Math.pow(1 - t, 3), essential: true }, o));
     inst.resize = () => map.resize();
     /* controls: zoom, compass, 3D, locate, basemap */
     inst.controls = (host, o) => {

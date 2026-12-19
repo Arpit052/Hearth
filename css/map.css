@@ -256,3 +256,14 @@ body[data-view=ops] .foot,body[data-view=me-help] .foot{display:none}
 .cmd-left .queue .inc{grid-template-columns:62px minmax(0,1fr)!important}
 .inc-s small{font-size:8px!important;letter-spacing:.03em!important}
 .dscore{margin-right:34px}
+/* incident header */
+.dh2{padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.07)}
+.dh2-top{display:flex;align-items:center;gap:8px;padding-right:36px}
+.dh2-rank{margin-left:auto;font:700 11.5px var(--sans);padding:4px 9px;border-radius:99px;background:color-mix(in srgb,var(--c) 18%,transparent);color:color-mix(in srgb,var(--c) 65%,#fff)}
+.dh2 h3{font:400 26px/1.12 var(--serif,Fraunces),serif;margin:10px 0 8px}
+.dh2-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--mute-2,#AEB8C1)}
+.dh2-meta span,.dh2-meta a{display:inline-flex;align-items:center;gap:5px;color:inherit;text-decoration:none}.dh2-meta svg{width:13px;height:13px;opacity:.8}
+.stepper{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px 0 0;padding:0;counter-reset:s}
+.stepper li{position:relative;padding-top:12px;font:600 10.5px/1.25 var(--sans);color:rgba(255,255,255,.4)}
+.stepper li::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:99px;background:rgba(255,255,255,.1)}
+.stepper li.on{color:#EEF2F5}.stepper li.on::before{background:var(--c)}
