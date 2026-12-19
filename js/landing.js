@@ -29,7 +29,7 @@ function renderLive() {
   const rk = $('hxRisk'); rk.style.setProperty('--c', C); rk.querySelector('span').textContent = fb ? `Frostbite in ${fb} min` : r.name + ' risk';
   const ic = h => h.snow > 0 ? 'snow' : h.wind >= 20 ? 'wind' : (h.cloud != null && h.cloud < 35) ? 'sun' : 'cloud';
   $('hxHrs').innerHTML = hrs.slice(0, 5).map((h, i) => `<div class="hx-hr">${i ? new Date(h.t).getHours().toString().padStart(2, '0') : 'Now'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">${HXI[ic(h)]}</svg><b>${H.T(h.temp).replace(/[FC]$/, '')}</b></div>`).join('');
-  if (window.HearthScene) window.HearthScene.setWeather({ live: H.WX.live, code: now.code == null ? (now.snow > 0 ? 73 : 3) : now.code, cloud: now.cloud == null ? 90 : now.cloud, wind: now.wind * 1.609 });
+  if (window.HearthScene) window.HearthScene.setWeather({ live: H.WX.live, code: now.code == null ? (now.snow > 0 ? 73 : 3) : now.code, cloud: now.cloud == null ? 90 : now.cloud, wind: now.wind * 1.609, tempC: (now.temp - 32) * 5 / 9 });
   else window.addEventListener('load', () => window.HearthScene && renderLive(), { once: true });
 }
 let prevTab = 'me';
