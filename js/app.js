@@ -5,7 +5,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const S = Store.settings;
 const D = () => Store.db;
-const ic = () => { try { lucide.createIcons(); } catch (e) {} };
+// icons are swapped in only when there are new ones (a full-page scan on every render cost frames)
+const ic = () => { if (!document.querySelector('i[data-lucide]')) return; try { lucide.createIcons(); } catch (e) {} };
 const ls = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const DEFAULT_AREA = { name: 'Duluth, Minnesota', lat: 46.7867, lon: -92.1005, cc: 'US', isDefault: true };
 const area = () => D().area || DEFAULT_AREA;
@@ -180,7 +181,10 @@ document.addEventListener('click', e => { const c = e.target.closest('[data-clos
 addEventListener('hashchange', route);
 
 /* ---------- render dispatcher ---------- */
-function render() {
+// many changes can arrive in one burst (live sync, timers): draw once per frame, not once per change
+let renderQ = 0;
+function render() { if (renderQ) return; renderQ = requestAnimationFrame(() => { renderQ = 0; renderNow(); }); }
+function renderNow() {
   if (!WX.hours) return;
   $('areaName').textContent = area().name.split(',')[0] + (WX.live ? '' : ' · demo weather');
   $('callNum').textContent = S.num; $('callLink').href = 'tel:' + S.num;

@@ -873,7 +873,7 @@ body.hx-dark .sv2{--sv-ink:#F1F4F8;--sv-mute:rgba(241,244,248,.6);--sv-line:rgba
 .hx-g,.hx-cap6,.hx-hero .hx-links,.hx-hero .hx-loc,.hx-hero .hx-unit,.hx-hero .fl-tg{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(var(--hx-tint),.8)!important}
 .hx-hero .hx-row .hx-o{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(var(--hx-tint),.62)!important}
 .hx-hero .hx-wx.fl{backdrop-filter:blur(12px) saturate(1.3)!important;-webkit-backdrop-filter:blur(12px) saturate(1.3)!important;background:linear-gradient(180deg,rgba(var(--tint),.86),rgba(var(--tint),.93))!important}
-.hx-wx.fl,.fl-sky,.hx-cap6{contain:layout paint}
+.hx-wx.fl,.fl-sky{contain:layout paint}
 .fl-ph{will-change:transform}
 /* the page background is already a pre-blurred photo, so the big section cards don't need live blur (it made scrolling heavy) */
 .ln-sec>.ln-wrap,.ln-story .story-grid,.ln-final .final-in{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -882,3 +882,4 @@ body.hx-dark .sv2{--sv-ink:#F1F4F8;--sv-mute:rgba(241,244,248,.6);--sv-line:rgba
 
 .sv-cap{margin:8px 0 2px;font:500 14px/1.5 var(--sans);color:var(--sv-ink);max-width:520px}
 .sv-ax2{display:flex;justify-content:space-between;font:600 11px var(--sans);color:var(--sv-mute);margin-top:2px}
+.ln-problem,#how,#platform{content-visibility:auto;contain-intrinsic-size:auto 900px}
