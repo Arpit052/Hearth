@@ -9,28 +9,74 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || typeof 
 if (!reduce) { gsap.registerPlugin(ScrollTrigger, SplitText); }
 else document.documentElement.classList.add('no-motion');
 
-/* ---------- live strip + preview ---------- */
-const HXI = { snow: '<path d="M7 15a4 4 0 1 1 1-7.9A5 5 0 0 1 17.6 9 3.5 3.5 0 0 1 17 16"/><path d="M8 19v.01M12 18v.01M16 19v.01M10 21v.01M14 21v.01"/>', wind: '<path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h8"/>', cloud: '<path d="M7 18a4 4 0 1 1 1-7.9A5 5 0 0 1 17.6 12 3.5 3.5 0 0 1 17 19H7"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' };
+/* ---------- conditions, warnings and forecast ---------- */
 function paintUnit() { const u = $('unit').value; document.querySelectorAll('.hx-unit [data-u]').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === u)); }
 function clock() {
-  const d = new Date();
+  const d = new Date(), t = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }), z = d.toLocaleTimeString(undefined, { timeZoneName: 'short' }).split(' ').pop();
+  $('hxClock').textContent = t; $('hxTz').textContent = /GMT|UTC/.test(z) ? 'local time' : z;
   $('hxDay').textContent = d.toLocaleDateString(undefined, { weekday: 'long' });
   $('hxDate').textContent = d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-  const t = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
-  $('hxClock').textContent = /GMT|UTC/.test(t) ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) + ' local time' : t;
 }
+const WMO = { 0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Fog', 48: 'Freezing fog', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle', 56: 'Freezing drizzle', 57: 'Freezing drizzle',
+  61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain', 71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains', 80: 'Rain showers', 81: 'Rain showers', 82: 'Violent showers',
+  85: 'Snow showers', 86: 'Heavy snow showers', 95: 'Thunderstorm', 96: 'Thunderstorm, hail', 99: 'Thunderstorm, hail' };
+const kindOf = (c, night) => c == null ? 'cloud' : c >= 95 ? 'thunder' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c === 66 || c === 67 || c === 56 || c === 57 ? 'sleet' : (c >= 51 && c <= 65) || (c >= 80 && c <= 82) ? 'rain' : c === 45 || c === 48 ? 'fog' : c === 3 ? 'cloud' : c === 2 ? (night ? 'pnight' : 'partly') : night ? 'moon' : 'sun';
+const ICON = {
+  sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  partly: '<path d="M8.5 5.2V3.6M3.9 9.8H2.4M4.9 6.1 3.8 5M12.6 6.1l1-1"/><path d="M5.5 11.5a3.3 3.3 0 1 1 6.2-2"/><path d="M8 20h9.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z"/>',
+  pnight: '<path d="M11.5 8.2A4.2 4.2 0 0 1 6 2.8a4.5 4.5 0 1 0 5.5 5.4z"/><path d="M8 20h9.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z"/>',
+  cloud: '<path d="M7 19h10.5a4 4 0 0 0 .5-8 5.8 5.8 0 0 0-11.2 1.4A3.3 3.3 0 0 0 7 19z"/>',
+  fog: '<path d="M6 10.5a5.5 5.5 0 0 1 10.6-1.6A3.6 3.6 0 0 1 18 15.8"/><path d="M3 15h12M5 18.5h14M8 22h9"/>',
+  rain: '<path d="M7 15h10.5a4 4 0 0 0 .5-8 5.8 5.8 0 0 0-11.2 1.4A3.3 3.3 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+  sleet: '<path d="M7 15h10.5a4 4 0 0 0 .5-8 5.8 5.8 0 0 0-11.2 1.4A3.3 3.3 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M15.5 18l-1 2.5"/><circle cx="12" cy="19.5" r=".6"/>',
+  snow: '<path d="M7 14h10.5a4 4 0 0 0 .5-8 5.8 5.8 0 0 0-11.2 1.4A3.3 3.3 0 0 0 7 14z"/><path d="M8 17.5v.01M12 17v.01M16 17.5v.01M10 20.5v.01M14 20.5v.01"/>',
+  thunder: '<path d="M7 14h10.5a4 4 0 0 0 .5-8 5.8 5.8 0 0 0-11.2 1.4A3.3 3.3 0 0 0 7 14z"/><path d="M12.5 14.5 10 18.5h3.5L11 22.5"/>'
+};
+const ico = k => `<svg class="wi wi-${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ICON.cloud}</svg>`;
+const isNight = t => { const h = new Date(t).getHours(); return h < 6 || h >= 18; };
+const deg = f => H.T(f).replace(/[FC]$/, '');
+// Warnings like a weather app's: official alerts first, then what the forecast says is coming in the next 48 hours.
+function warnings() {
+  const out = [], hrs = H.WX.hours.slice(0, 48);
+  const when = t => { const d = new Date(t), today = new Date().getDate() === d.getDate(); return (today ? 'today ' : d.toLocaleDateString(undefined, { weekday: 'short' }) + ' ') + d.toLocaleTimeString(undefined, { hour: 'numeric' }); };
+  (H.WX.alerts || []).slice(0, 2).forEach(a => out.push({ lvl: a.severity === 'Extreme' || a.severity === 'Severe' ? 'hi' : 'mid', text: a.event, sub: 'Official alert · ' + (H.WX.alertsSource || '') }));
+  const first = f => hrs.find(f);
+  const th = first(h => h.code >= 95); if (th) out.push({ lvl: 'hi', text: 'Thunderstorm expected', sub: 'From around ' + when(th.t) });
+  const fz = first(h => [56, 57, 66, 67].includes(h.code)); if (fz) out.push({ lvl: 'hi', text: 'Freezing rain expected', sub: 'Roads and steps turn to ice · ' + when(fz.t) });
+  const sn24 = H.WX.hours.slice(0, 24).reduce((a, h) => a + (h.snow || 0), 0); if (sn24 >= 2) out.push({ lvl: sn24 >= 6 ? 'hi' : 'mid', text: 'Heavy snow expected', sub: `${H.SN(sn24)} in the next 24 hours` });
+  const hr = first(h => h.code === 65 || h.code === 82); if (hr && !th) out.push({ lvl: 'mid', text: 'Heavy rain expected', sub: 'From around ' + when(hr.t) });
+  const gust = hrs.reduce((m, h) => Math.max(m, h.gust || 0), 0); if (gust >= 40) out.push({ lvl: gust >= 55 ? 'hi' : 'mid', text: 'Strong winds expected', sub: 'Gusts up to ' + H.W(gust) });
+  const cold = hrs.reduce((m, h) => Math.min(m, H.HS.windChill(h.temp, h.wind)), 99); if (cold <= -20) out.push({ lvl: cold <= -35 ? 'hi' : 'mid', text: 'Dangerous cold expected', sub: 'Feels like ' + H.T(cold) + ' · cover all skin' });
+  const fg = first(h => h.code === 45 || h.code === 48); if (fg && out.length < 3) out.push({ lvl: 'lo', text: 'Fog expected', sub: 'Low visibility · ' + when(fg.t) });
+  return out.slice(0, 2);
+}
+let fcTab = 'h';
 function renderLive() {
   if (!H.WX.hours) return;
   const r = H.risk(), hrs = H.WX.hours, now = hrs[0], wc = H.HS.windChill(now.temp, now.wind), a = H.area(), fb = H.HS.frostbiteMinutes ? H.HS.frostbiteMinutes(wc) : null;
-  const C = ['#5BB98C', '#D9B44A', '#E8833A', '#E5484D'][r.level];
-  $('hxTemp').textContent = H.T(now.temp); $('hxSrc').textContent = H.WX.live ? 'Currently · live' : 'Currently · sample';
-  $('hxPlace').textContent = a.name; $('hxLocName').textContent = `${a.name.split(',')[0]} · ${H.T(now.temp)}${H.WX.live ? '' : ' (sample)'}`; paintUnit(); $('hxLive').textContent = H.WX.live ? 'live · Open-Meteo' : 'sample data';
-  $('hxFeels').textContent = H.T(wc).replace(/[FC]$/, ''); $('hxWind').textContent = 'wind ' + H.W(now.wind);
+  const C = ['#5BB98C', '#D9B44A', '#E8833A', '#E5484D'][r.level], k = kindOf(now.code, isNight(Date.now())), cond = WMO[now.code] || (now.snow > 0 ? 'Snow' : 'Cloudy');
+  $('hxTemp').textContent = H.T(now.temp); $('hxCond').textContent = cond; $('hxSrc').textContent = H.WX.live ? 'Now · live' : 'Now · sample'; $('hxTempIc').innerHTML = ico(k);
+  $('hxPlace').textContent = a.name; $('hxLive').textContent = H.WX.live ? 'live · Open-Meteo' : 'sample data';
+  $('hxLocName').textContent = `${a.name.split(',')[0]} · ${H.T(now.temp)}${H.WX.live ? '' : ' (sample)'}`;
+  $('hxNowIc').innerHTML = ico(k); $('hxNowT').textContent = deg(now.temp); $('hxNowC').textContent = cond;
+  const d0 = H.WX.days && H.WX.days[0];
+  $('hxFeels').textContent = `Feels like ${H.T(wc)} · wind ${H.W(now.wind)}` + (d0 ? ` · H ${deg(d0.max)}  L ${deg(d0.min)}` : '');
   const rk = $('hxRisk'); rk.style.setProperty('--c', C); rk.querySelector('span').textContent = fb ? `Frostbite in ${fb} min` : r.name + ' risk';
-  const ic = h => h.snow > 0 ? 'snow' : h.wind >= 20 ? 'wind' : (h.cloud != null && h.cloud < 35) ? 'sun' : 'cloud';
-  $('hxHrs').innerHTML = hrs.slice(0, 5).map((h, i) => `<div class="hx-hr">${i ? new Date(h.t).getHours().toString().padStart(2, '0') : 'Now'}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">${HXI[ic(h)]}</svg><b>${H.T(h.temp).replace(/[FC]$/, '')}</b></div>`).join('');
-  if (window.HearthScene) window.HearthScene.setWeather({ live: H.WX.live, code: now.code == null ? (now.snow > 0 ? 73 : 3) : now.code, cloud: now.cloud == null ? 90 : now.cloud, wind: now.wind * 1.609, tempC: (now.temp - 32) * 5 / 9 });
-  else window.addEventListener('load', () => window.HearthScene && renderLive(), { once: true });
+  $('hxWarn').innerHTML = warnings().map(w => `<li class="w-${w.lvl}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18v.01"/></svg><span><b>${H.esc(w.text)}</b><small>${H.esc(w.sub)}</small></span></li>`).join('');
+  $('hxHrs').innerHTML = hrs.slice(0, 24).map((h, i) => `<div class="hx-hr">${i ? new Date(h.t).toLocaleTimeString(undefined, { hour: 'numeric' }) : 'Now'}${ico(kindOf(h.code, isNight(h.t)))}<b>${deg(h.temp)}</b><small>${h.pop != null && h.pop >= 10 ? h.pop + '%' : '&nbsp;'}</small></div>`).join('');
+  const days = H.WX.days || [];
+  if (days.length) {
+    const lo = Math.min(...days.map(d => d.min)), hi = Math.max(...days.map(d => d.max)), span = Math.max(1, hi - lo);
+    $('hxDays').innerHTML = days.map((d, i) => `<li><span class="dn">${i ? new Date(d.t).toLocaleDateString(undefined, { weekday: 'short' }) : 'Today'}</span>${ico(kindOf(d.code, false))}<span class="dc">${WMO[d.code] || ''}</span><span class="dp">${d.pop >= 10 ? d.pop + '%' : ''}</span><span class="dt">${deg(d.min)}</span><span class="bar"><i style="left:${(d.min - lo) / span * 100}%;right:${100 - (d.max - lo) / span * 100}%"></i></span><span class="dt hi">${deg(d.max)}</span></li>`).join('');
+  }
+  paintUnit();
+  const sw = { live: H.WX.live, code: now.code == null ? (now.snow > 0 ? 73 : 3) : now.code, cloud: now.cloud == null ? 90 : now.cloud, wind: now.wind * 1.609, tempC: (now.temp - 32) * 5 / 9 };
+  if (window.HearthScene) window.HearthScene.setWeather(sw); else window.addEventListener('load', () => window.HearthScene && renderLive(), { once: true });
+}
+function bindForecastTabs() {
+  document.querySelectorAll('.hx-tabs [data-fc]').forEach(b => b.onclick = () => { fcTab = b.dataset.fc;
+    document.querySelectorAll('.hx-tabs [data-fc]').forEach(x => x.setAttribute('aria-selected', x === b)); $('hxHrs').hidden = fcTab !== 'h'; $('hxDays').hidden = fcTab !== 'd'; });
 }
 let prevTab = 'me';
 function renderPreview() {
@@ -112,7 +158,7 @@ function build() {
   ['hxLoc', 'hxPlace'].forEach(id => $(id) && ($(id).onclick = () => $('areaBtn').click()));
   // °F / °C, shared with the app's own setting
   document.querySelectorAll('.hx-unit [data-u]').forEach(b => b.onclick = () => { $('unit').value = b.dataset.u; $('unit').onchange(); paintUnit(); renderLive(); });
-  paintUnit(); clock(); setInterval(clock, 15000);
+  paintUnit(); clock(); setInterval(clock, 15000); bindForecastTabs();
   document.querySelectorAll('.landing [data-go]').forEach(b => b.addEventListener('click', () => scrollToId(b.dataset.go)));
   addEventListener('scroll', () => $('lnNav').classList.toggle('show', scrollY > innerHeight * .7), { passive: true });
   if (reduce) { document.querySelectorAll('.win').forEach(w => w.setAttribute('opacity', 1)); document.querySelectorAll('.win-glow').forEach(w => w.setAttribute('opacity', .7)); document.querySelectorAll('.spill').forEach(w => w.setAttribute('opacity', .12)); storyAt(8); setHow(2); return; }

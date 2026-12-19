@@ -448,3 +448,97 @@ body.hx-dark .ln-bg i{filter:brightness(.8)}
 .hx-word.plate{box-shadow:0 0 0 10px var(--plate-c)}
 .hx-when .dot{background:var(--hxa)}
 .plate[data-tone]{text-shadow:none}
+
+/* ================= a designed palette per weather (deep for bright scenes, luminous for dark ones) ================= */
+body[data-wx=snow]{--hx-acc-deep:#2B67A3;--hx-acc-glow:#A9D5FF}
+body[data-wx=rain]{--hx-acc-deep:#1C6C88;--hx-acc-glow:#8ED6F2}
+body[data-wx=thunder]{--hx-acc-deep:#5A47C2;--hx-acc-glow:#C7B9FF}
+body[data-wx=fog]{--hx-acc-deep:#4E6474;--hx-acc-glow:#D6E2EC}
+body[data-wx=cloud]{--hx-acc-deep:#47578A;--hx-acc-glow:#C6D0F5}
+body[data-wx=sun]{--hx-acc-deep:#B0531A;--hx-acc-glow:#FFC56E}
+body[data-wx=night]{--hx-acc-deep:#304C8C;--hx-acc-glow:#BFD4FF}
+
+/* ================= wordmark that wears the weather ================= */
+.hx-word-t{--dot:rgba(255,255,255,.95);--soft:rgba(255,255,255,.42);-webkit-text-stroke:0}
+[data-tone=dark] .hx-word-t,.hx-word[data-tone=dark] .hx-word-t{--dot:rgba(20,52,92,.55);--soft:rgba(90,120,180,.38)}
+.hx-word .hx-word-t{background-clip:text!important;-webkit-background-clip:text!important;color:transparent}
+/* sun: a warm band of light sweeping across */
+body[data-wx=sun] .hx-word .hx-word-t{background-image:linear-gradient(100deg,var(--ink) 0%,var(--ink) 34%,var(--hxa) 44%,#FFD98A 50%,var(--hxa) 56%,var(--ink) 66%,var(--ink) 100%)!important;background-size:300% 100%!important;animation:flow 6.5s linear infinite!important}
+/* rain: streaks running diagonally through the letters */
+body[data-wx=rain] .hx-word .hx-word-t{background-image:repeating-linear-gradient(105deg,transparent 0 10px,var(--dot) 10px 11.5px,transparent 11.5px 26px),linear-gradient(180deg,var(--ink) 25%,var(--hxa) 100%)!important;background-size:60px 140px,100% 100%!important;animation:rainflow .55s linear infinite!important}
+@keyframes rainflow{from{background-position:0 0,0 0}to{background-position:-16px 140px,0 0}}
+/* thunder: rain plus a sudden flash */
+body[data-wx=thunder] .hx-word .hx-word-t{background-image:repeating-linear-gradient(105deg,transparent 0 10px,var(--dot) 10px 11.5px,transparent 11.5px 26px),linear-gradient(180deg,var(--ink) 20%,var(--hxa) 100%)!important;background-size:60px 140px,100% 100%!important;animation:rainflow .45s linear infinite,bolt 7s steps(1) infinite!important}
+@keyframes bolt{0%,93%,96%,100%{filter:drop-shadow(0 2px 14px rgba(6,10,20,.45))}94%,97%{filter:brightness(1.9) drop-shadow(0 0 24px rgba(200,190,255,.9))}}
+/* snow: flakes drifting down inside the letters, white caps on top */
+body[data-wx=snow] .hx-word .hx-word-t{background-image:radial-gradient(circle,var(--dot) 0 1.3px,transparent 1.8px),radial-gradient(circle,var(--dot) 0 2.1px,transparent 2.6px),linear-gradient(180deg,var(--hxa) 0%,var(--ink) 55%)!important;background-size:16px 16px,29px 29px,100% 100%!important;animation:snowfall 6s linear infinite!important}
+@keyframes snowfall{from{background-position:0 0,8px 0,0 0}to{background-position:-16px 96px,30px 116px,0 0}}
+/* cloud: soft cloud shapes drifting slowly */
+body[data-wx=cloud] .hx-word .hx-word-t{background-image:radial-gradient(ellipse 22% 55% at 20% 45%,var(--soft),transparent 70%),radial-gradient(ellipse 18% 45% at 62% 60%,var(--soft),transparent 70%),linear-gradient(180deg,var(--ink) 30%,var(--hxa) 110%)!important;background-size:200% 100%,200% 100%,100% 100%!important;animation:cloudrift 14s linear infinite!important}
+@keyframes cloudrift{from{background-position:0 0,0 0,0 0}to{background-position:-200% 0,-200% 0,0 0}}
+/* fog: horizontal veils sliding through */
+body[data-wx=fog] .hx-word .hx-word-t{background-image:repeating-linear-gradient(180deg,transparent 0 14px,var(--soft) 14px 24px,transparent 24px 40px),linear-gradient(180deg,var(--ink),var(--hxa))!important;background-size:240px 100%,100% 100%!important;animation:fogslide 9s ease-in-out infinite alternate!important}
+@keyframes fogslide{from{background-position:0 0,0 0}to{background-position:0 22px,0 0}}
+/* night: stars twinkling in the letters */
+body[data-wx=night] .hx-word .hx-word-t{background-image:radial-gradient(circle,var(--dot) 0 1px,transparent 1.5px),radial-gradient(circle,var(--dot) 0 1.6px,transparent 2px),linear-gradient(180deg,var(--ink) 40%,var(--hxa) 110%)!important;background-size:23px 19px,41px 37px,100% 100%!important;animation:twinkle 3.2s ease-in-out infinite alternate!important}
+@keyframes twinkle{from{background-position:0 0,7px 4px,0 0}to{background-position:2px 1px,5px 6px,0 0}}
+.hx-word.plate{background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@media(prefers-reduced-motion:reduce){.hx-word .hx-word-t{animation:none!important}}
+
+/* ================= top-right "now" card ================= */
+.hx-when.plate{border-radius:16px;padding:10px 14px;box-shadow:0 12px 30px -18px rgba(6,12,24,.45)}
+.hx-clock{display:flex;align-items:baseline;justify-content:flex-end;gap:8px}
+.hx-clock b{font:700 clamp(26px,2.4vw,34px)/1 var(--sans);letter-spacing:-.03em;color:var(--ink)}
+.hx-clock span{font:600 12px var(--sans);color:var(--ink-3);text-transform:uppercase;letter-spacing:.1em}
+.hx-date{font:600 14px/1.3 var(--sans)!important;color:var(--ink-2)!important}
+.hx-cond{font:600 12.5px/1.3 var(--sans)!important;color:var(--ink-2)!important;display:inline-flex;align-items:center;gap:7px}
+.hx-links.plate{border-radius:12px;padding:2px 4px;margin-left:-4px!important;box-shadow:none}
+
+/* ================= temperature pill with condition ================= */
+.hx-temp{gap:12px}
+.hx-temp-ic .wi{width:30px;height:30px;color:#F3F6F8}
+
+/* ================= forecast card ================= */
+.hx-wx{width:100%;max-width:340px;justify-self:end;padding:18px 18px 14px}
+.hx-stage{grid-template-columns:minmax(0,460px) 1fr minmax(0,340px)}
+.hx-now{display:flex;align-items:center;gap:12px;margin:12px 0 2px}
+.hx-now-ic .wi{width:44px;height:44px;color:var(--hxa)}
+.hx-now b{display:block;font:600 44px/.95 var(--sans);letter-spacing:-.04em;color:var(--ink)}
+.hx-now span{display:block;font:700 14px/1.2 var(--sans);color:var(--ink);margin-top:2px}
+.hx-feels{margin:6px 0 10px!important;font-size:12.5px!important;color:var(--ink-2)!important}
+.hx-flags{display:flex;flex-wrap:wrap;gap:6px}
+.hx-warn{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.hx-warn li{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border-radius:12px;border:1px solid;font-size:12.5px}
+.hx-warn li svg{width:16px;height:16px;flex:none;margin-top:1px}
+.hx-warn li b{display:block;font:800 12.5px/1.25 var(--sans)}.hx-warn li small{display:block;opacity:.85;font-size:11.5px;margin-top:1px}
+.hx-warn .w-hi{background:rgba(210,87,76,.16);border-color:rgba(210,87,76,.5);color:#A2352B}
+.hx-warn .w-mid{background:rgba(227,154,69,.16);border-color:rgba(227,154,69,.5);color:#8C5214}
+.hx-warn .w-lo{background:rgba(120,140,170,.14);border-color:rgba(120,140,170,.4);color:var(--ink-2)}
+body.hx-dark .hx-warn .w-hi{color:#FFB4AA}body.hx-dark .hx-warn .w-mid{color:#FFD08F}
+.hx-tabs{display:flex;gap:4px;margin-top:12px;padding:3px;border-radius:11px;background:var(--chip);border:1px solid var(--rule)}
+.hx-tabs button{flex:1;min-height:0;border:0;background:transparent;color:var(--ink-2);font:700 12px var(--sans);padding:7px 8px;border-radius:8px;cursor:pointer}
+.hx-tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+body.hx-dark .hx-tabs button[aria-selected=true]{color:#141a28}
+.hx-hrs{display:flex!important;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:6px;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:var(--rule) transparent;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.hx-hrs[hidden]{display:none!important}
+.hx-hr{flex:0 0 52px;scroll-snap-align:start;text-align:center;padding:8px 2px 6px;border-radius:12px;border:1px solid var(--rule);font-size:11px;color:var(--ink-2)}
+.hx-hr .wi{display:block;width:20px;height:20px;margin:5px auto;color:var(--ink)}
+.hx-hr b{display:block;font-size:13.5px;color:var(--ink)}.hx-hr small{display:block;font-size:10.5px;color:#3A88C0;font-weight:700;margin-top:1px}
+body.hx-dark .hx-hr small{color:#8ED0FF}
+.hx-days{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
+.hx-days li{display:grid;grid-template-columns:44px 22px minmax(0,1fr) 34px 30px 64px 30px;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid var(--rule);font-size:12.5px;color:var(--ink-2)}
+.hx-days li:last-child{border-bottom:0}
+.hx-days .dn{font-weight:800;color:var(--ink)}.hx-days .wi{width:20px;height:20px;color:var(--ink)}
+.hx-days .dc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+.hx-days .dp{font-size:11px;font-weight:700;color:#3A88C0;text-align:right}body.hx-dark .hx-days .dp{color:#8ED0FF}
+.hx-days .dt{text-align:right;font-weight:700;color:var(--ink-3)}.hx-days .dt.hi{color:var(--ink);text-align:left}
+.hx-days .bar{position:relative;height:5px;border-radius:5px;background:var(--rule)}
+.hx-days .bar i{position:absolute;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#6FB3E8,var(--hxa),#F0A14E)}
+@media(max-width:1100px){.hx-stage{grid-template-columns:minmax(0,440px) 1fr}.hx-wx{grid-column:2}}
+.hx-days[hidden]{display:none!important}
+.hx-warn li{padding:7px 10px}
+/* rain: finer, subtler streaks so the letters stay crisp */
+body[data-wx=rain] .hx-word .hx-word-t,body[data-wx=thunder] .hx-word .hx-word-t{background-image:repeating-linear-gradient(105deg,transparent 0 12px,var(--rain) 12px 13px,transparent 13px 30px),linear-gradient(180deg,var(--ink) 25%,var(--hxa) 100%)!important}
+.hx-word-t{--rain:rgba(255,255,255,.55)}
+.hx-word[data-tone=dark] .hx-word-t{--rain:rgba(30,70,120,.4)}
+@keyframes bolt{0%,93%,96%,100%{opacity:1}94%,97%{opacity:.55}}
