@@ -11,7 +11,7 @@ A winter emergency platform that connects residents, community coordinators and 
 <p align="center">
   <a href="https://hearth-66oe.onrender.com"><b>Open the live app</b></a> ·
   <a href="#try-it-in-two-minutes">Try it in two minutes</a> ·
-  Demo video: ADD-LINK
+  <a href="https://youtu.be/zc0mpOVDeMo">Demo video</a> 
 </p>
 
 <p align="center">
